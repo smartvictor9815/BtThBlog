@@ -1,0 +1,115 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../utils/url';
+
+export async function getStaticPaths() {
+  const allSeries = await getCollection('series');
+  return allSeries.map((series) => ({
+    params: { slug: series.data.slug },
+    props: { series },
+  }));
+}
+
+const { series } = Astro.props;
+const posts = (
+  await getCollection('posts', ({ data }) => !data.draft && data.series === series.data.slug)
+).sort((a, b) => a.data.seriesOrder - b.data.seriesOrder);
+---
+
+<BaseLayout title={series.data.title} description={series.data.description}>
+  <section class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+    <div class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <nav aria-label="面包屑导航" class="mb-5 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+        <a href={withBase('/')} class="hover:text-[var(--accent)] transition-colors">首页</a>
+        <span class="opacity-50">/</span>
+        <a href={withBase('/series/')} class="hover:text-[var(--accent)] transition-colors">专辑广场</a>
+        <span class="opacity-50">/</span>
+        <span class="text-[var(--text-secondary)]">{series.data.title}</span>
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          class="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]"
+        >
+          {series.data.badge}
+        </span>
+        <span
+          class="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-xs tabular-nums text-[var(--text-secondary)]"
+        >
+          {series.data.status} · 共 {posts.length} 篇
+        </span>
+      </div>
+
+      <h1 class="mt-4 text-3xl font-extrabold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl">
+        {series.data.title}
+      </h1>
+      <p class="mt-2.5 text-lg font-medium text-[var(--text-secondary)]">{series.data.subtitle}</p>
+      <p class="mt-4 text-sm leading-relaxed text-[var(--text-muted)]">{series.data.description}</p>
+
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-5">
+        <div class="flex flex-wrap gap-1.5">
+          {
+            series.data.tags.map((tag) => (
+              <span class="rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+                #{tag}
+              </span>
+            ))
+          }
+        </div>
+        {
+          posts[0] && (
+            <a
+              href={withBase(`/posts/${posts[0].id}/`)}
+              class="inline-flex items-center gap-2 rounded-xl bg-[#0369a1] dark:bg-sky-500 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-400"
+            >
+              <span>从第 1 篇开始阅读</span>
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          )
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+    <div class="flex items-baseline justify-between">
+      <h2 class="text-lg font-bold tracking-tight text-[var(--text-primary)]">专辑目录</h2>
+      <span class="text-xs tabular-nums text-[var(--text-muted)]">最近更新：{series.data.updatedAt}</span>
+    </div>
+    <ol class="mt-5 space-y-4">
+      {
+        posts.map((post) => (
+          <li>
+            <a
+              href={withBase(`/posts/${post.id}/`)}
+              class="surface-card surface-card-interactive group flex flex-col gap-3 p-6 sm:flex-row sm:items-start sm:gap-5"
+            >
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] font-mono text-sm font-bold tabular-nums text-[var(--accent)]">
+                {String(post.data.seriesOrder).padStart(2, '0')}
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2 text-xs tabular-nums text-[var(--text-muted)]">
+                  <span>{post.data.difficulty}</span>
+                  {post.data.estimatedDuration && <span>· 操作耗时 {post.data.estimatedDuration}</span>}
+                </div>
+                <h3 class="mt-1 text-lg font-bold tracking-[-0.015em] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+                  {post.data.title}
+                </h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {post.data.description}
+                </p>
+              </div>
+              <span class="self-end text-xs font-semibold text-[var(--accent)] sm:self-center">
+                阅读 →
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+</BaseLayout>

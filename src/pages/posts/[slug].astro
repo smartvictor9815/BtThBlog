@@ -1,0 +1,32 @@
+---
+import { getCollection, render } from 'astro:content';
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  const allSeries = await getCollection('series');
+  const seriesMap = new Map(allSeries.map((s) => [s.data.slug, s]));
+
+  return posts.map((post) => {
+    const series = seriesMap.get(post.data.series);
+    if (!series) {
+      throw new Error(`Post "${post.id}" references missing series "${post.data.series}"`);
+    }
+    const seriesPosts = posts
+      .filter((p) => p.data.series === series.data.slug)
+      .sort((a, b) => a.data.seriesOrder - b.data.seriesOrder);
+
+    return {
+      params: { slug: post.id },
+      props: { post, series, seriesPosts },
+    };
+  });
+}
+
+const { post, series, seriesPosts } = Astro.props;
+const { Content, headings } = await render(post);
+---
+
+<ArticleLayout post={post} series={series} seriesPosts={seriesPosts} headings={headings}>
+  <Content />
+</ArticleLayout>

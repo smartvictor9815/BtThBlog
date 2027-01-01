@@ -1,0 +1,452 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import AuthorXhsCard from '../components/AuthorXhsCard.astro';
+import { withBase } from '../utils/url';
+import type { CollectionEntry } from 'astro:content';
+
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  post: CollectionEntry<'posts'>;
+  series: CollectionEntry<'series'>;
+  seriesPosts: CollectionEntry<'posts'>[];
+  headings: Heading[];
+}
+
+const { post, series, seriesPosts, headings } = Astro.props;
+const tocHeadings = headings.filter((h) => h.depth === 2);
+
+const formattedDate = post.data.pubDate.toLocaleDateString('zh-CN', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+const currentIndex = seriesPosts.findIndex((p) => p.id === post.id);
+const prevPost = currentIndex > 0 ? seriesPosts[currentIndex - 1] : null;
+const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentIndex + 1] : null;
+---
+
+<BaseLayout title={post.data.title} description={post.data.description} ogType="article">
+  <!-- Reading Progress Bar -->
+  <div class="fixed top-16 left-0 z-30 h-[2px] w-full bg-transparent pointer-events-none">
+    <div
+      id="reading-progress"
+      class="h-full w-0 bg-[var(--accent)] transition-[width] duration-75"
+    >
+    </div>
+  </div>
+
+  <!-- Article Hero -->
+  <section class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+    <div class="mx-auto max-w-6xl px-4 py-9 sm:px-6 sm:py-12 lg:px-8">
+      <!-- Breadcrumb -->
+      <nav aria-label="面包屑导航" class="mb-5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+        <a href={withBase('/')} class="hover:text-[var(--accent)] transition-colors">首页</a>
+        <span class="opacity-50">/</span>
+        <a href={withBase('/series/')} class="hover:text-[var(--accent)] transition-colors">专辑广场</a>
+        <span class="opacity-50">/</span>
+        <a
+          href={withBase(`/series/${series.data.slug}/`)}
+          class="font-medium text-[var(--accent)] hover:underline"
+        >
+          {series.data.title}
+        </a>
+        <span class="opacity-50">/</span>
+        <span class="tabular-nums text-[var(--text-secondary)]">第 {post.data.seriesOrder} 篇</span>
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-2 mb-4">
+        <span
+          class="inline-flex items-center rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]"
+        >
+          {series.data.badge} · {series.data.title}
+        </span>
+        <span
+          class="inline-flex items-center rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
+        >
+          {post.data.difficulty}
+        </span>
+      </div>
+
+      <h1
+        class="max-w-4xl text-2xl font-extrabold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl sm:leading-[1.2]"
+      >
+        {post.data.title}
+      </h1>
+
+      {
+        post.data.subtitle && (
+          <p class="mt-3.5 max-w-3xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">
+            {post.data.subtitle}
+          </p>
+        )
+      }
+
+      <!-- Metadata & Share -->
+      <div
+        class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-5 text-xs sm:text-[13px] text-[var(--text-muted)]"
+      >
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 tabular-nums">
+          {
+            post.data.appliesTo && (
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="h-4 w-4 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="12" x="3" y="4" rx="2" />
+                  <line x1="2" x2="22" y1="20" y2="20" />
+                </svg>
+                <span>适用：{post.data.appliesTo}</span>
+              </span>
+            )
+          }
+          {
+            post.data.estimatedDuration && (
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="h-4 w-4 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>操作耗时：{post.data.estimatedDuration}</span>
+              </span>
+            )
+          }
+          <span class="inline-flex items-center gap-1.5">
+            <svg class="h-4 w-4 text-[var(--text-muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+              <line x1="16" x2="16" y1="2" y2="6" />
+              <line x1="8" x2="8" y1="2" y2="6" />
+              <line x1="3" x2="21" y1="10" y2="10" />
+            </svg>
+            <span>更新于 {formattedDate}</span>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          class="js-share-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+          </svg>
+          <span class="js-share-label">复制分享链接</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content + Sticky TOC -->
+  <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+    <!-- Mobile Collapsible TOC -->
+    {
+      tocHeadings.length > 0 && (
+        <details id="mobile-toc" class="surface-card mb-7 p-4 lg:hidden">
+          <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-[var(--text-primary)]">
+            <span class="flex items-center gap-2">
+              <svg class="h-4 w-4 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="8" x2="21" y1="6" y2="6" />
+                <line x1="8" x2="21" y1="12" y2="12" />
+                <line x1="8" x2="21" y1="18" y2="18" />
+                <line x1="3" x2="3.01" y1="6" y2="6" />
+                <line x1="3" x2="3.01" y1="12" y2="12" />
+                <line x1="3" x2="3.01" y1="18" y2="18" />
+              </svg>
+              <span class="tabular-nums">快速目录（共 {tocHeadings.length} 节）</span>
+            </span>
+            <span class="text-xs font-normal text-[var(--text-muted)]">展开 / 收起</span>
+          </summary>
+          <ul class="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-3 text-sm">
+            {tocHeadings.map((h) => (
+              <li>
+                <a
+                  href={`#${h.slug}`}
+                  class="block rounded-lg px-2.5 py-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent)]"
+                >
+                  {h.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )
+    }
+
+    <div class="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_268px]">
+      <!-- Article Body -->
+      <article class="min-w-0">
+        <div class="surface-card px-5 py-7 sm:px-10 sm:py-11">
+          <div class="article-prose max-w-[72ch]">
+            <slot />
+          </div>
+        </div>
+
+        <!-- Author Xiaohongshu Card -->
+        <AuthorXhsCard />
+
+        <!-- Album Footer Card -->
+        <div class="surface-card mt-8 p-6 sm:p-7">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-bold tracking-tight text-[var(--text-primary)]">
+                <a
+                  href={withBase(`/series/${series.data.slug}/`)}
+                  class="hover:text-[var(--accent)] transition-colors"
+                >
+                  {series.data.title}
+                </a>
+              </h3>
+              <p class="mt-0.5 text-xs text-[var(--text-muted)]">
+                {series.data.badge} · 共 {seriesPosts.length} 篇实战指南
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="js-share-btn inline-flex items-center gap-1.5 rounded-lg bg-[#0369a1] dark:bg-sky-500 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-400 cursor-pointer"
+              >
+                <span class="js-share-label">分享这篇指南</span>
+              </button>
+              <a
+                href={withBase(`/series/${series.data.slug}/`)}
+                class="rounded-lg border border-[var(--border-strong)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                查看专辑目录
+              </a>
+            </div>
+          </div>
+
+          <ol class="mt-5 space-y-2 border-t border-[var(--border-subtle)] pt-4">
+            {
+              seriesPosts.map((item) => {
+                const isCurrent = item.id === post.id;
+                return (
+                  <li>
+                    <a
+                      href={withBase(`/posts/${item.id}/`)}
+                      class:list={[
+                        'flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors',
+                        isCurrent
+                          ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
+                      ]}
+                    >
+                      <span class="flex min-w-0 items-center gap-2.5">
+                        <span class="font-mono text-xs tabular-nums opacity-70">
+                          {String(item.data.seriesOrder).padStart(2, '0')}
+                        </span>
+                        <span class="truncate">{item.data.title}</span>
+                      </span>
+                      {isCurrent && (
+                        <span class="shrink-0 rounded-full bg-[#0369a1] dark:bg-sky-500 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                          当前阅读
+                        </span>
+                      )}
+                    </a>
+                  </li>
+                );
+              })
+            }
+          </ol>
+
+          {
+            (prevPost || nextPost) && (
+              <div class="mt-5 grid grid-cols-1 gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
+                {prevPost ? (
+                  <a
+                    href={withBase(`/posts/${prevPost.id}/`)}
+                    class="rounded-xl border border-[var(--border-subtle)] p-3.5 hover:border-[var(--accent)] transition-colors"
+                  >
+                    <span class="text-xs text-[var(--text-muted)]">← 上一篇</span>
+                    <p class="mt-1 text-sm font-semibold text-[var(--text-primary)]">
+                      {prevPost.data.title}
+                    </p>
+                  </a>
+                ) : (
+                  <div />
+                )}
+                {nextPost && (
+                  <a
+                    href={withBase(`/posts/${nextPost.id}/`)}
+                    class="rounded-xl border border-[var(--border-subtle)] p-3.5 text-right hover:border-[var(--accent)] transition-colors"
+                  >
+                    <span class="text-xs text-[var(--text-muted)]">下一篇 →</span>
+                    <p class="mt-1 text-sm font-semibold text-[var(--text-primary)]">
+                      {nextPost.data.title}
+                    </p>
+                  </a>
+                )}
+              </div>
+            )
+          }
+        </div>
+      </article>
+
+      <!-- Desktop Sticky TOC -->
+      <aside class="hidden lg:block">
+        <div class="sticky top-24 space-y-4">
+          {
+            tocHeadings.length > 0 && (
+              <div class="surface-card p-5">
+                <p class="mb-3 text-xs font-semibold text-[var(--text-muted)]">本篇步骤导航</p>
+                <nav aria-label="文章目录">
+                  <ul class="space-y-1 text-[13px]" id="desktop-toc">
+                    {tocHeadings.map((h) => (
+                      <li>
+                        <a
+                          href={`#${h.slug}`}
+                          data-toc-link={h.slug}
+                          class="block rounded-lg px-3 py-1.5 leading-snug text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                        >
+                          {h.text}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              </div>
+            )
+          }
+
+          <button
+            id="back-to-top"
+            type="button"
+            class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m18 15-6-6-6 6" />
+            </svg>
+            <span>返回顶部</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <dialog
+    id="image-lightbox"
+    class="lightbox-dialog fixed inset-0 m-0 h-screen w-screen max-h-none max-w-none bg-transparent p-4 sm:p-8"
+  >
+    <div class="relative flex max-h-full max-w-6xl flex-col items-center">
+      <button
+        id="lightbox-close"
+        type="button"
+        aria-label="关闭大图预览"
+        class="mb-3 inline-flex items-center gap-1.5 self-end rounded-full bg-white/15 px-4 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/25 cursor-pointer"
+      >
+        <span>关闭</span>
+        <span class="opacity-70">ESC</span>
+      </button>
+      <img
+        id="lightbox-img"
+        src=""
+        alt=""
+        class="max-h-[82vh] max-w-full rounded-xl border border-white/15 bg-slate-950 object-contain shadow-2xl"
+      />
+      <p id="lightbox-caption" class="mt-3 max-w-3xl text-center text-sm text-slate-200"></p>
+    </div>
+  </dialog>
+
+  <script is:inline>
+    // 1. Reading progress bar
+    const progressEl = document.getElementById('reading-progress');
+    const updateProgress = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+      if (progressEl) progressEl.style.width = `${pct}%`;
+    };
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    updateProgress();
+
+    // 2. Back to top
+    const topBtn = document.getElementById('back-to-top');
+    if (topBtn) {
+      topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    }
+
+    // 3. Share link buttons
+    document.querySelectorAll('.js-share-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const label = btn.querySelector('.js-share-label');
+        const original = label ? label.textContent : '';
+        try {
+          await window.__btthCopyText(window.location.href);
+          if (label) label.textContent = '已复制页面链接 ✓';
+          setTimeout(() => {
+            if (label) label.textContent = original;
+          }, 2200);
+        } catch {
+          if (label) label.textContent = '请手动复制地址栏';
+        }
+      });
+    });
+
+    // 3.5 Auto-close mobile TOC after jumping to a section
+    const mobileToc = document.getElementById('mobile-toc');
+    if (mobileToc) {
+      mobileToc.querySelectorAll('a[href^="#"]').forEach((link) => {
+        link.addEventListener('click', () => {
+          mobileToc.removeAttribute('open');
+        });
+      });
+    }
+
+    // 4. Desktop TOC active section highlight
+    const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+    if (tocLinks.length > 0) {
+      const headingEls = tocLinks
+        .map((a) => document.getElementById(a.getAttribute('data-toc-link') || ''))
+        .filter(Boolean);
+
+      const setActive = (id) => {
+        tocLinks.forEach((link) => {
+          const active = link.getAttribute('data-toc-link') === id;
+          link.classList.toggle('bg-[var(--accent-soft)]', active);
+          link.classList.toggle('text-[var(--accent)]', active);
+          link.classList.toggle('font-semibold', active);
+        });
+      };
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((e) => e.isIntersecting);
+          if (visible.length > 0) {
+            setActive(visible[0].target.id);
+          }
+        },
+        { rootMargin: '-90px 0px -65% 0px', threshold: 0.1 }
+      );
+
+      headingEls.forEach((el) => observer.observe(el));
+      if (headingEls[0]) setActive(headingEls[0].id);
+    }
+
+    // 5. Image Lightbox
+    const dialog = document.getElementById('image-lightbox');
+    const lbImg = document.getElementById('lightbox-img');
+    const lbCaption = document.getElementById('lightbox-caption');
+    const lbClose = document.getElementById('lightbox-close');
+
+    document.querySelectorAll('.js-lightbox-trigger').forEach((trigger) => {
+      trigger.addEventListener('click', () => {
+        if (!dialog || !lbImg || !lbCaption) return;
+        lbImg.src = trigger.getAttribute('data-src') || '';
+        lbImg.alt = trigger.getAttribute('data-alt') || '';
+        lbCaption.textContent = trigger.getAttribute('data-caption') || '';
+        dialog.showModal();
+      });
+    });
+
+    if (lbClose && dialog) {
+      lbClose.addEventListener('click', () => dialog.close());
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) dialog.close();
+      });
+    }
+  </script>
+</BaseLayout>

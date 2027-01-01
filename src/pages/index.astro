@@ -1,0 +1,148 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SeriesCard from '../components/SeriesCard.astro';
+import { withBase } from '../utils/url';
+
+const allSeries = (await getCollection('series')).sort((a, b) => a.data.order - b.data.order);
+const allPosts = (await getCollection('posts', ({ data }) => !data.draft)).sort((a, b) => {
+  const dateDiff = b.data.pubDate.valueOf() - a.data.pubDate.valueOf();
+  if (dateDiff !== 0) return dateDiff;
+  return a.data.seriesOrder - b.data.seriesOrder;
+});
+
+const postsBySeries = new Map<string, typeof allPosts>();
+for (const post of allPosts) {
+  const list = postsBySeries.get(post.data.series) || [];
+  list.push(post);
+  postsBySeries.set(post.data.series, list);
+}
+
+const seriesMap = new Map(allSeries.map((s) => [s.data.slug, s]));
+const isSingleSeries = allSeries.length === 1;
+---
+
+<BaseLayout title="坂田探花 · 专辑志">
+  <!-- Editorial Hero -->
+  <section class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+    <div class="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+      <div class="max-w-3xl">
+        <h1
+          class="text-3xl font-extrabold tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl sm:leading-[1.15]"
+        >
+          把踩过的坑，整理成<br class="hidden sm:inline" />
+          <span class="text-[var(--accent)]">拿来就能用</span>的实战专辑
+        </h1>
+
+        <p class="mt-5 text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">
+          这里是<strong>坂田探花 · 专辑志（BtThBlog）</strong>。比起零散的碎片笔记，我更喜欢把同一主题的软件部署、设备折腾与效率方案系统梳理成图文专辑——附实拍标注、避坑提醒与一键复制资源，方便自己沉淀，也方便一条链接发给需要的朋友。
+        </p>
+
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          {
+            allPosts[0] && (
+              <a
+                href={withBase(`/posts/${allPosts[0].id}/`)}
+                class="inline-flex items-center gap-2 rounded-xl bg-[#0369a1] dark:bg-sky-500 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-400"
+              >
+                <span>阅读最新指南</span>
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+            )
+          }
+          <a
+            href={withBase('/series/')}
+            class="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] tabular-nums"
+          >
+            浏览全部专辑（{allSeries.length}）
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured Series -->
+  <section class="mx-auto max-w-6xl px-4 pt-12 sm:px-6 sm:pt-16 lg:px-8">
+    <div class="flex items-baseline justify-between gap-4">
+      <h2 class="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">精选专辑</h2>
+      <a
+        href={withBase('/series/')}
+        class="text-sm font-medium text-[var(--accent)] hover:underline"
+      >
+        查看全部 →
+      </a>
+    </div>
+
+    <div class:list={['mt-6 grid grid-cols-1 gap-6', !isSingleSeries && 'md:grid-cols-2']}>
+      {
+        allSeries.map((series) => (
+          <SeriesCard
+            series={series}
+            posts={postsBySeries.get(series.data.slug) || []}
+            featured={isSingleSeries}
+          />
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Latest Guides -->
+  <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-16 lg:px-8">
+    <div class="flex items-baseline justify-between gap-4">
+      <h2 class="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">最新图文指南</h2>
+      <span class="text-xs tabular-nums text-[var(--text-muted)]">共 {allPosts.length} 篇</span>
+    </div>
+
+    <div class="mt-6 space-y-4">
+      {
+        allPosts.map((post) => {
+          const parentSeries = seriesMap.get(post.data.series);
+          const dateStr = post.data.pubDate.toLocaleDateString('zh-CN', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+          });
+          return (
+            <a
+              href={withBase(`/posts/${post.id}/`)}
+              class="surface-card surface-card-interactive group block p-6 sm:p-7"
+            >
+              <div class="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                {parentSeries && (
+                  <span class="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-semibold text-[var(--accent)]">
+                    {parentSeries.data.title} · 第 {post.data.seriesOrder} 篇
+                  </span>
+                )}
+                <span class="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[var(--text-secondary)]">
+                  {post.data.difficulty}
+                </span>
+                <span class="text-[var(--text-muted)]">{dateStr}</span>
+              </div>
+
+              <h3 class="mt-3 text-xl font-bold tracking-[-0.015em] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+                {post.data.title}
+              </h3>
+
+              <p class="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--text-secondary)]">
+                {post.data.description}
+              </p>
+
+              <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4 text-xs text-[var(--text-muted)]">
+                <div class="flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
+                  {post.data.appliesTo && <span>适用：{post.data.appliesTo}</span>}
+                  {post.data.estimatedDuration && <span>· 预计耗时：{post.data.estimatedDuration}</span>}
+                </div>
+                <span class="font-semibold text-[var(--accent)] transition-transform group-hover:translate-x-0.5">
+                  开始阅读 →
+                </span>
+              </div>
+            </a>
+          );
+        })
+      }
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,23 @@
+---
+interface Props {
+  label: string;
+  tone?: 'sky' | 'indigo' | 'emerald';
+}
+
+const { label, tone = 'sky' } = Astro.props;
+
+const toneClasses: Record<string, string> = {
+  sky: 'bg-[var(--accent-soft)] text-[var(--accent)]',
+  indigo: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+  emerald: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+};
+---
+
+<div class="mt-12 mb-1 flex items-center gap-3">
+  <span
+    class={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-bold tracking-wide tabular-nums ${toneClasses[tone]}`}
+  >
+    {label}
+  </span>
+  <div class="h-px flex-1 bg-[var(--border-subtle)]"></div>
+</div>

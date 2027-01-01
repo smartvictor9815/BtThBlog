@@ -1,0 +1,278 @@
+---
+title: 'MacOS安装UTM操作指南'
+subtitle: '完全免费开源方案：Apple Silicon 原生虚拟化部署 Windows 11 ARM64、SPICE Guest Tools 一键解决联网/分辨率/共享目录三连坑'
+description: '适用于所有 Apple Silicon Mac（M1–M5 全系芯片）的开源虚拟机 UTM 保姆级实战指南：含官网免费版与 App Store 版区别、Virtualize 与 Emulate 避坑、OOBE 跳过联网、SPICE Guest Tools 驱动安装及本地 RDP 丝滑进阶玩法。'
+series: 'macos-vm-guide'
+seriesOrder: 4
+pubDate: 2027-01-01
+readingTime: '约 7 分钟'
+estimatedDuration: '约 15–20 分钟'
+appliesTo: 'Apple Silicon Mac (M1–M5 全系)'
+difficulty: '进阶实战'
+tags: ['macOS', 'UTM', '开源虚拟机', 'Windows 11 ARM64', 'Apple Silicon']
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import CommandBox from '../../components/CommandBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import Figure from '../../components/Figure.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+
+如果你偏爱 **100% 开源透明、免注册账号、安装包轻量** 的工具，或者除了 Windows 11 之外还偶尔想模拟老旧的 x86/Windows XP 系统，**UTM** 是 Apple Silicon Mac（M1–M5 全系）上非常受欢迎的开源虚拟机方案。底层基于苹果原生 **Apple Virtualization / Hypervisor** 与 **QEMU**，官网与 GitHub 直接免费下载。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '100% 免费开源',
+      lines: [
+        '官网与 GitHub 完全免费',
+        '无需注册账号、无商业授权限制',
+        'App Store 付费版仅作开发赞助',
+      ],
+    },
+    {
+      num: '02',
+      title: '双引擎架构能力',
+      lines: [
+        'Virtualize：ARM64 原生近满速虚拟化',
+        'Emulate：QEMU 跨架构模拟老旧 x86 系统',
+        '开源社区活跃，支持自定义参数',
+      ],
+    },
+    {
+      num: '03',
+      title: '使用前必知边界',
+      lines: [
+        '不支持 Windows 3D 硬件加速',
+        '装完必须装 SPICE Guest Tools 驱动',
+        '适合轻办公、开发测试与开源极客',
+      ],
+    },
+  ]}
+/>
+
+### 选型速览：UTM、VMware Fusion 还是 Parallels Desktop？
+
+- **选 UTM（开源免费）**：追求纯开源、不想注册任何厂商账号、需要模拟老旧 x86 系统，且**不需要 3D 图形加速**。
+- **选 VMware Fusion（免费 + 有 3D 加速）**：想要免费但同时拥有更完整的商业级显卡驱动与开箱体验，推荐看专辑第 02 篇 <PostLink slug="macos-install-win11-vmware-fusion-26h2">MacOS安装VMware Fusion操作指南</PostLink>。
+- **选 Parallels Desktop（付费最强集成）**：追求一键自动安装、Coherence 融合模式与最佳外设兼容，推荐看专辑第 03 篇 <PostLink slug="macos-install-win11-parallels-desktop">MacOS安装Parallels Desktop操作指南</PostLink>（完整横向对比见第 01 篇 <PostLink slug="macos-win11-vm-comparison-guide">终极选型指南</PostLink>）。
+
+<StepBadge label="准备阶段" tone="indigo" />
+
+## 环境要求与官方下载渠道
+
+1. **设备要求**：Apple Silicon（M1–M5 全系），建议 **16 GB+ 内存**、磁盘可用空间 **≥ 80 GB**。
+2. **提前下载以下 2 个官方文件**：
+   - **UTM 安装包**（`UTM.dmg`，从官网或 GitHub 免费下载即可，与 Mac App Store 收费赞助版功能完全一致）。
+   - **Windows 11 ARM64 官方 ISO 镜像**（从微软 ARM64 专属下载页获取简体中文版）。
+
+<CopyBox
+  title="官方下载渠道（UTM 开源版与 Windows 11 ARM64）"
+  subtitle="UTM 官网与 GitHub 均为完全免费开源版本；下载完成后直接拖入应用程序文件夹即可"
+  items={[
+    {
+      label: 'UTM 官网免费下载（含 SPICE Guest Tools 支持页）',
+      value: 'https://mac.getutm.app/',
+      href: 'https://mac.getutm.app/',
+    },
+    {
+      label: 'UTM GitHub 官方开源发布页（Releases）',
+      value: 'https://github.com/utmapp/UTM/releases',
+      href: 'https://github.com/utmapp/UTM/releases',
+    },
+    {
+      label: 'Windows 11 ARM64 官方镜像下载（Microsoft 官网 · 选择 ARM64 多版本 ISO → 简体中文）',
+      value: 'https://www.microsoft.com/zh-cn/software-download/windows11arm64',
+      href: 'https://www.microsoft.com/zh-cn/software-download/windows11arm64',
+    },
+  ]}
+/>
+
+<Callout type="info" title="官网免费版 vs App Store 收费版区别">
+  Mac App Store 上的 UTM 标价约 ¥68，仅用于赞助开源作者并享受 App Store 自动更新；从上方 <strong>官网或 GitHub 下载的 DMG 完全免费且功能 100% 一致</strong>，普通用户直接下官网版即可。
+</Callout>
+
+<StepBadge label="步骤 01" />
+
+## 安装 UTM 并选择「虚拟化（Virtualize）」模式
+
+1. 打开 `UTM.dmg`，将 **UTM** 图标拖入 `Applications（应用程序）` 文件夹并启动。
+2. 点击主界面 **`Create a New Virtual Machine（新建虚拟机）`**。
+3. 在引擎选择页面，务必点击左侧 **`Virtualize（虚拟化）`** → 然后选择 **`Windows`**。
+
+<Callout type="danger" title="头号新手大坑：千万不要选成「模拟（Emulate）」">
+  UTM 提供 <code>Virtualize（虚拟化）</code> 和 <code>Emulate（模拟）</code> 两个入口：在 M1–M5 Mac 上安装 Windows 11 ARM64 <strong>必须选 Virtualize</strong>，才能调用苹果原生虚拟化框架实现近满速运行。如果误选了 <code>Emulate</code>，CPU 会用软件逐条翻译指令，开机和日常操作都会慢十倍以上（<code>Emulate</code> 仅用于运行老旧的 x86/Windows XP 系统）。
+</Callout>
+
+<Figure
+  src="/images/macos-win11-utm/01-utm-library.webp"
+  alt="UTM 主界面：虚拟机列表、顶部新建入口与快照面板"
+  caption="官方界面图（来源：UTM 官网 mac.getutm.app）：左上角「+」新建虚拟机，左侧管理 ARM64 Windows 11 与各类系统，底部支持 Details 详情与 Snapshots 快照"
+  eager
+/>
+
+<StepBadge label="步骤 02" />
+
+## 导入 Windows 11 ARM64 ISO 并勾选 SPICE 驱动包
+
+1. 在 Windows 配置页面：
+   - 保持 **`Import VHDX Image`** 处于**未勾选**状态（我们使用 ISO 安装）。
+   - 务必勾选 **`Install drivers and SPICE tools（安装驱动与 SPICE 工具）`**——UTM 会自动帮你下载并挂载 `spice-guest-tools.iso` 驱动光盘，这是后续解决联网、分辨率和共享文件夹的核心救星！
+2. 在 **`Boot ISO Image`** 一栏点击 **`Browse...`**，选中你下载好的 **Windows 11 ARM64** `.iso` 文件。
+3. 点击 **`Continue`** 进入硬件配置。
+
+<Callout type="warning" title="架构核对避坑">
+  请再次确认导入的镜像文件名包含 <strong>ARM64</strong>；如果误选了普通电脑的 x64（Intel/AMD）镜像，后续启动时会直接卡死或提示无法运行。
+</Callout>
+
+<StepBadge label="步骤 03" />
+
+## 分配内存、CPU、硬盘与共享目录
+
+1. **内存与 CPU（Hardware）**：
+   - **8 GB Mac**：建议分配 **4096 MiB（4 GB）内存**、**4 核 CPU**；
+   - **16 GB Mac**：建议分配 **6144–8192 MiB（6–8 GB）内存**、**4–6 核 CPU**；
+   - **24 GB+ Mac**：可分配 **8192–12288 MiB（8–12 GB）内存**、**6–8 核 CPU**。
+2. **虚拟硬盘（Storage）**：建议将默认容量调整为 **80 GB – 128 GB**（按需动态占用 Mac 实际空间，刚装好约占 18–22 GB）。
+3. **共享目录（Shared Directory）**：可先选定一个 Mac 文件夹（如「下载」或新建的 `WinShare` 文件夹），也可安装完再随时在虚拟机设置里配置。
+4. 在摘要页给虚拟机命名（如 `Windows 11 ARM64`），点击 **`Save`** 保存。
+
+<Figure
+  src="/images/macos-win11-utm/02-utm-configuration.webp"
+  alt="UTM 虚拟机配置面板：System、QEMU、Sharing、Display 等设置项"
+  caption="官方界面图（来源：UTM 官网 mac.getutm.app，此图仅示意设置面板入口位置；配置 Windows 11 ARM64 时请保持 UEFI Boot 与 TPM 2.0 Device 开启，架构为 ARM64）"
+/>
+
+<StepBadge label="步骤 04" />
+
+## 开机引导（3 秒按键窗口与 EFI Shell 补救）
+
+1. 点击虚拟机中央的播放按钮 **`▶`** 启动。
+2. **关键操作（仅停留 3 秒）**：黑屏左上角出现 `Press any key to boot from CD or DVD...` 时，**立刻点击黑色窗口内部**并连按几下 **「空格键」** 或 **「回车键」** 进入 Windows 安装向导。
+
+<Callout type="danger" title="高频报错：错过 3 秒掉进黄色字体的 EFI Internal Shell（Shell>）">
+  如果错过了 3 秒按键提示，UTM 会进入黑底黄字的 <code>Shell&gt;</code> 命令行界面，不要慌：
+  <p>直接在光标处输入 <code>exit</code> 并回车 → 进入蓝白菜单后用方向键选 <strong>Boot Manager</strong> → 选中 <strong>UEFI QEMU DVD-ROM</strong> 回车，并<strong>立刻连按空格键</strong>即可重新进入安装界面。</p>
+</Callout>
+
+<StepBadge label="步骤 05" />
+
+## 完成 Windows 11 安装并跳过联网建本地账户
+
+1. 按向导依次选择「中文(简体，中国)」→「我没有产品密钥」→「Windows 11 专业版」→ 选中未分配磁盘点击下一步开始安装（约 5–10 分钟，自动重启时**不要再按光盘键**）。
+2. 进入首次配置（OOBE）的 **「让我们为你连接到网络」** 页面时，因为原生 Windows 11 ARM64 镜像默认不含 UTM 的 VirtIO 虚拟网卡驱动，这里会显示**无网络连接**。
+3. **推荐最稳妥解法（跳过联网进桌面再一键装驱动）**：
+   - 按 **`Fn + Shift + F10`**（外接键盘可试 `Shift + F10`）调出黑色命令提示符窗口；
+   - 输入下方任一命令即可跳过联网（运行 `OOBE\BYPASSNRO` 会自动重启并在联网页出现「我没有 Internet 连接 → 继续执行受限设置」；若最新镜像提示命令无效则改用 `start ms-cxh:localonly`），设置本地用户名与密码进入桌面。
+
+<CommandBox
+  title="OOBE 跳过联网创建本地账户命令（在黑框 CMD 中输入）"
+  commands={[
+    {
+      label: '经典命令（回车后自动重启出现「我没有 Internet 连接」）',
+      command: 'OOBE\\BYPASSNRO',
+    },
+    {
+      label: '新版兜底命令（若最新 Win11 镜像提示找不到 bypassnro 时改用此条）',
+      command: 'start ms-cxh:localonly',
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 06" />
+
+## 安装 SPICE Guest Tools（一次性解决「三连坑」）
+
+刚进桌面时你会遇到小红书最常吐槽的 UTM **「三连坑」**：**没有网络、分辨率锁死模糊、无法复制粘贴与共享文件**。只需一步即可全部解决：
+
+1. 在 Windows 桌面打开 **「此电脑」**，找到已挂载的 **`SPICE Guest Tools` 光盘驱动器（通常为 D: 或 E: 盘）**。
+   - *如果此电脑里没看到驱动光盘*：点击 UTM 窗口右上角工具栏的 **光盘（CD/DVD）图标** → 选择挂载 `spice-guest-tools.iso`（若本地没有，可直接访问官方支持页 [mac.getutm.app/support](https://mac.getutm.app/support/) 下载驱动镜像）。
+2. 双击运行里面的 **`spice-guest-tools-*.exe`**，一路点击 **`Next → Install`** 完成驱动安装。
+3. 按提示 **重启 Windows 11**。重启后：
+   - **网络自动恢复**：VirtIO 虚拟网卡驱动就位，立刻可以上网；
+   - **分辨率自适应**：窗口随意拉大缩小，画面自动清晰适配；
+   - **剪贴板与鼠标无缝互通**：支持 Mac ↔ Win 双向复制粘贴，鼠标无需再按快捷键切出。
+
+<Callout type="warning" title="画面仍偏糊？检查 Retina 高分屏选项">
+  装完 SPICE Guest Tools 后如果觉得字体不够锐利，彻底关机后在 UTM 选中虚拟机点右上角设置 → <strong>Display（显示）</strong>，勾选 <strong>Retina Mode（视网膜模式）</strong> 并重新开机，即可获得清晰的高分屏观感。
+</Callout>
+
+<Figure
+  src="/images/macos-win11-utm/03-utm-windows11.webp"
+  alt="UTM 运行 Windows 11 ARM64 桌面效果与右上角光驱/共享工具栏"
+  caption="官方界面图（来源：UTM 官网 mac.getutm.app）：安装完 SPICE Guest Tools 后可流畅运行 Windows 11 高清桌面；注意窗口右上角工具栏可随时挂载 CD/DVD 光盘与切换共享文件夹"
+/>
+
+<StepBadge label="进阶玩法" tone="emerald" />
+
+## 共享文件夹、本地 RDP 丝滑方案与能力边界
+
+### 一、配置 Mac ↔ Windows 共享文件夹（必选 SPICE WebDAV）
+
+1. 彻底关机后，在 UTM 主界面右键虚拟机 → **`编辑（Edit）`** → **`共享（Sharing）`**，将 **Directory Share Mode（目录共享模式）** 务必设为 **`SPICE WebDAV`**（注意：不要选 `VirtFS`，那是给 Linux 虚拟机用的，Windows 下无法识别），再指定要共享的 Mac 文件夹。
+2. 开机进入 Windows（确保步骤 06 的 SPICE Guest Tools 已安装），打开「文件资源管理器」，在左侧「此电脑」的网络位置中即可看到映射进来的 Mac 共享目录。
+
+### 二、极客丝滑大招：用微软远程桌面（RDP）连接本地 UTM
+
+如果觉得 UTM 原生窗口的缩放、声音或触控板滚动不够跟手，社区非常流行一种「曲线救国」方案：
+
+1. 在 Windows 11 专业版里打开 `设置 → 系统 → 远程桌面`，开启 **远程桌面**，并在终端运行 `ipconfig` 记下虚拟机的局域网 IP（通常为 `192.168.x.x`）。
+2. 在 Mac App Store 免费下载微软官方的 **Windows App（原 Microsoft Remote Desktop）**，新建连接填入该 IP 与 Windows 本地账户密码。
+3. 通过 RDP 连接后，**高分屏缩放、音频延迟、本地文件夹映射与多指触控体验都会大幅提升**，流畅度直逼商业虚拟机。
+
+### 三、外置 SSD 运行与 Windows 11 激活说明
+
+1. **256 GB Mac 存外置高速 SSD**：彻底关机后，右键虚拟机选择「在访达中显示」找到 `.utm` 虚拟机包，移动到 **10 Gbps+ 外置移动固态硬盘（格式化为 APFS）**，之后右键菜单「打开方式 → UTM」或拖入 UTM 列表即可运行。
+2. **Windows 11 激活提示**：UTM 中安装的 Windows 11 ARM64 同样需要微软正版密钥激活；未激活仅限制壁纸等个性化设置，不影响日常办公软件使用。
+
+<Callout type="info" title="坦诚说明 UTM 的能力边界">
+  受限于开源 QEMU 图形后端，UTM 在 Apple Silicon 上<strong>暂不支持 Windows 11 的 3D 硬件加速</strong>（DirectX 3D 游戏、重度 CAD 渲染基本无法运行）。如果你需要 3D 加速或更省心的拖拽/融合模式，建议直接使用本专辑第 02 篇的免费 <PostLink slug="macos-install-win11-vmware-fusion-26h2">VMware Fusion 26H2</PostLink> 或第 03 篇的 <PostLink slug="macos-install-win11-parallels-desktop">Parallels Desktop</PostLink>。
+</Callout>
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+高频避坑解法已嵌入上方对应步骤，遇到异常可按以下 4 项快速回查：
+
+<FaqGrid
+  items={[
+    {
+      q: 'Q1. 安装或开机极度卡顿，等半小时进不去系统？',
+      reason: '创建虚拟机时误选了「Emulate（模拟）」而非「Virtualize（虚拟化）」。',
+      solution: '详见「步骤 01」：删除重建，务必选择 Virtualize（虚拟化）并导入 Windows 11 ARM64 镜像。',
+      accent: 'rose',
+    },
+    {
+      q: 'Q2. 启动掉进黑底黄字 Shell> 界面？',
+      reason: '错过了 3 秒 Press any key 光盘引导提示。',
+      solution: '详见「步骤 04」：在 Shell> 后输入 exit 回车 → 进 Boot Manager 选 UEFI QEMU DVD-ROM 回车并连按空格。',
+      accent: 'amber',
+    },
+    {
+      q: 'Q3. 安装时没网、进桌面后分辨率糊且不能复制粘贴？',
+      reason: '原生 Win11 ARM64 镜像不含 UTM 的 VirtIO 网卡与 SPICE 显示驱动。',
+      solution: '详见「步骤 05 与步骤 06」：OOBE 先按 Fn + Shift + F10 输入 OOBE\\BYPASSNRO 进桌面，再挂载并运行光驱内的 spice-guest-tools-*.exe 并重启。',
+      accent: 'sky',
+    },
+    {
+      q: 'Q4. 共享文件夹看不到或窗口操作不够顺滑？',
+      reason: '未装 SPICE Guest Tools，或需要更佳的显示与音频转发体验。',
+      solution: '详见「进阶玩法」：确认已安装 SPICE 工具并配置共享目录；进阶用户推荐开启 Win11 远程桌面并用 Mac 版 Windows App（RDP）连接。',
+      accent: 'emerald',
+    },
+  ]}
+/>
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **UTM 官网（免费下载与 SPICE Guest Tools 支持）**：[mac.getutm.app](https://mac.getutm.app/)
+- **UTM GitHub 开源仓库与版本发布页**：[github.com/utmapp/UTM/releases](https://github.com/utmapp/UTM/releases)
+- **UTM 官方 Windows 11 安装文档**：[docs.getutm.app/guides/windows](https://docs.getutm.app/guides/windows/)
+- **Microsoft Windows 11 ARM64 官方 ISO 下载页**：[microsoft.com/zh-cn/software-download/windows11arm64](https://www.microsoft.com/zh-cn/software-download/windows11arm64)

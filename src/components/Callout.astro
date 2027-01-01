@@ -1,0 +1,87 @@
+---
+interface Props {
+  type?: 'info' | 'success' | 'warning' | 'danger';
+  title: string;
+}
+
+const { type = 'info', title } = Astro.props;
+
+const styles = {
+  info: {
+    box: 'border-sky-600/20 bg-sky-50/75 dark:border-sky-400/20 dark:bg-sky-950/30',
+    iconWrap: 'bg-sky-600/12 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
+    title: 'text-sky-950 dark:text-sky-100',
+    body: 'text-sky-950/80 dark:text-sky-100/80',
+  },
+  success: {
+    box: 'border-emerald-600/20 bg-emerald-50/75 dark:border-emerald-400/20 dark:bg-emerald-950/30',
+    iconWrap: 'bg-emerald-600/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300',
+    title: 'text-emerald-950 dark:text-emerald-100',
+    body: 'text-emerald-950/80 dark:text-emerald-100/80',
+  },
+  warning: {
+    box: 'border-amber-600/25 bg-amber-50/80 dark:border-amber-400/20 dark:bg-amber-950/30',
+    iconWrap: 'bg-amber-600/15 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
+    title: 'text-amber-950 dark:text-amber-100',
+    body: 'text-amber-950/80 dark:text-amber-100/80',
+  },
+  danger: {
+    box: 'border-rose-600/25 bg-rose-50/80 dark:border-rose-400/20 dark:bg-rose-950/30',
+    iconWrap: 'bg-rose-600/12 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300',
+    title: 'text-rose-950 dark:text-rose-100',
+    body: 'text-rose-950/85 dark:text-rose-100/80',
+  },
+}[type];
+---
+
+<div class={`my-6 rounded-2xl border p-4 sm:p-5 ${styles.box}`}>
+  <div class="flex items-start gap-3">
+    <span
+      class={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${styles.iconWrap}`}
+      aria-hidden="true"
+    >
+      {
+        type === 'info' && (
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4" />
+            <path d="M12 8h.01" />
+          </svg>
+        )
+      }
+      {
+        type === 'success' && (
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        )
+      }
+      {
+        type === 'warning' && (
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <path d="M12 9v4" />
+            <path d="M12 17h.01" />
+          </svg>
+        )
+      }
+      {
+        type === 'danger' && (
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="12" />
+            <line x1="12" x2="12.01" y1="16" y2="16" />
+          </svg>
+        )
+      }
+    </span>
+
+    <div class="min-w-0 flex-1">
+      <p class={`!m-0 text-sm font-bold leading-snug ${styles.title}`}>{title}</p>
+      <div class={`mt-1.5 text-sm leading-relaxed [&>p]:!my-1 ${styles.body}`}>
+        <slot />
+      </div>
+    </div>
+  </div>
+</div>

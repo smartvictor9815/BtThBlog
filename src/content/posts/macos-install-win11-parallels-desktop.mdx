@@ -1,0 +1,327 @@
+---
+title: 'MacOS安装Parallels Desktop操作指南'
+subtitle: 'Apple Silicon Mac 极简开箱方案：微软官方授权一键部署 Windows 11 ARM64、Coherence 融合模式、共享桌面避坑与磁盘空间回收'
+description: '适用于所有 Apple Silicon Mac（M1–M5 全系芯片）的 Parallels Desktop 保姆级实战指南：含 Standard/Pro 版本选型、14 天官方免费试用、在线拉取卡住离线兜底、关闭共享桌面混乱、Mac 磁盘空间回收及与 VMware Fusion 对比。'
+series: 'macos-vm-guide'
+seriesOrder: 3
+pubDate: 2027-01-01
+readingTime: '约 7 分钟'
+estimatedDuration: '约 10–15 分钟'
+appliesTo: 'Apple Silicon Mac (M1–M5 全系)'
+difficulty: '零基础友好'
+tags: ['macOS', 'Parallels Desktop', 'Windows 11 ARM64', 'Apple Silicon', '虚拟机']
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import CommandBox from '../../components/CommandBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import Figure from '../../components/Figure.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+
+如果说上一篇 <PostLink slug="macos-install-win11-vmware-fusion-26h2">VMware Fusion 指南</PostLink> 是「**免费零成本**」的最优解，那么 **Parallels Desktop（简称 PD）** 就是 Apple Silicon Mac（M1–M5 全系）上「**最省心、集成度最高**」的微软官方授权方案：内置向导一键拉取 Windows 11 ARM64、自动装齐驱动、支持 Coherence 融合模式，非常适合希望开箱即用、追求流畅办公体验的用户。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '官方下载与试用',
+      lines: [
+        '官网直接下载安装包',
+        '提供 14 天全功能免费试用',
+        '支持教育/学生 5 折优惠',
+      ],
+    },
+    {
+      num: '02',
+      title: '微软官方授权部署',
+      lines: [
+        '内置向导一键下载安装 Win11 ARM64',
+        '自动配置虚拟 TPM 2.0 与 Parallels Tools',
+        '同步支持本地离线 ISO 安装',
+      ],
+    },
+    {
+      num: '03',
+      title: '核心体验优势',
+      lines: [
+        'Coherence 融合模式无缝运行 Win 应用',
+        '键鼠、触控板手势与外设兼容性出色',
+        '支持快照一键回滚与磁盘空间回收',
+      ],
+    },
+  ]}
+/>
+
+### 选型速览：Parallels Desktop 还是 VMware Fusion？
+
+- **选 Parallels Desktop（付费订阅/买断）**：追求极致省心、需要 **Coherence 融合模式**（像原生 Mac 应用一样单独开 Windows 窗口）、频繁外接 USB/打印机等外设，或有 3D/图形办公诉求。
+- **选 VMware Fusion（官方免费）**：预算为零、仅偶尔打开 Windows 处理政务/网银/办公文档，直接参考本专辑第 02 篇 <PostLink slug="macos-install-win11-vmware-fusion-26h2">MacOS安装VMware Fusion操作指南</PostLink>（完整对比见第 01 篇 <PostLink slug="macos-win11-vm-comparison-guide">终极选型指南</PostLink>）。
+
+<StepBadge label="准备阶段" tone="indigo" />
+
+## 环境要求、版本选择与下载渠道
+
+在开始安装前，先确认 Mac 空间与 Parallels 版本差异：
+
+1. **设备要求**：Apple Silicon（M1–M5 全系），建议 **16 GB+ 内存**、磁盘可用空间 **≥ 80 GB**。
+2. **各版本官方价格与硬件上限对照**（以下为中国区官网与美元 MSRP 参考价，开学季 / 双十一等大促期间常有 6–7 折优惠，最终以官网结算为准）：
+
+| 版本 | 授权方式 | 官方参考价（人民币 / 美元） | 单机资源上限 | 适用人群与说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Standard 标准版（订阅）** | 按年订阅 | 约 **¥498 / 年**（$99.99/年） | 4 核 CPU / 8 GB 内存 | 含订阅期内所有大版本免费升级；日常办公、学习首选 |
+| **Standard 标准版（买断）** | 一次性买断 | 约 **¥748–1,128**（$219.99） | 4 核 CPU / 8 GB 内存 | 仅限当季大版本永久使用，跨代 macOS 升级需另购升级包 |
+| **Pro 专业版** | 仅按年订阅 | 约 **¥678 / 年**（$119.99/年） | 32 核 CPU / 128 GB 内存 | 开发者与重度用户，解锁 WSL2/Docker 嵌套虚拟化与 CLI |
+| **Business 商业版** | 仅按年订阅 | 按设备年付（约 $149.99/年/台） | 32 核 CPU / 128 GB 内存 | 企业与 IT 团队，支持集中部署、批量许可与策略管控 |
+| **学生 / 教育优惠** | 按年订阅 | 官网 **最高 5 折**（约 ¥249–339/年） | 对应标准版 / 专业版 | 高校师生专享，支持中国高校 CARSI 认证或 `.edu` 邮箱验证 |
+
+<CopyBox
+  title="官方下载渠道（Parallels Desktop 与 Windows 11 ARM64）"
+  subtitle="Parallels 官方安装包自带 14 天免费试用；Windows 11 可在 PD 内一键拉取，也可提前从微软官网下载离线 ARM64 ISO 备用"
+  items={[
+    {
+      label: 'Parallels Desktop 官方下载与 14 天免费试用',
+      value: 'https://www.parallels.com/products/desktop/download/',
+      href: 'https://www.parallels.com/products/desktop/download/',
+    },
+    {
+      label: 'Windows 11 ARM64 官方镜像备用下载（若 PD 内在线下载太慢时使用）',
+      value: 'https://www.microsoft.com/zh-cn/software-download/windows11arm64',
+      href: 'https://www.microsoft.com/zh-cn/software-download/windows11arm64',
+    },
+  ]}
+/>
+
+<Callout type="info" title="购买与试用避坑提示">
+  建议先用官方 <strong>14 天全功能免费试用</strong>实测你常用的 Windows 软件是否完全兼容，再决定是否付费。在校学生/教职工可申请官方教育优惠（约 5 折）；另外一次性买断版不承诺永久兼容未来跨代 macOS 大版本升级，长期跟随新系统升级建议优先考虑订阅版。
+</Callout>
+
+<StepBadge label="步骤 01" />
+
+## 安装 Parallels Desktop 并授予 macOS 权限
+
+1. 双击下载好的 `Install Parallels Desktop.dmg`，双击图标按提示完成安装。
+2. 首次启动时会提示登录或注册 Parallels 账号（用于开启 14 天免费试用或绑定许可证）。
+3. 按系统弹窗引导，依次授予所需的 macOS 隐私权限（桌面与文稿访问、辅助功能、屏幕录制等）。
+
+<Callout type="warning" title="高频避坑：后续共享文件夹报「只读 / 拒绝访问」">
+  小红书大量用户反馈装完后 Windows 无法读取或保存 Mac 文件，多半是权限没给全。建议直接打开 Mac <strong>「系统设置 → 隐私与安全性 → 完全磁盘访问权限」</strong>，提前勾选开启 <code>Parallels Desktop</code>，一步杜绝后续文件权限报错。
+</Callout>
+
+<Figure
+  src="/images/macos-win11-parallels/01-control-center.webp"
+  alt="Parallels Desktop 控制中心与右上角新建虚拟机入口"
+  caption="官方界面图（来源：Parallels 官方知识库）：在 Mac 顶部菜单栏打开 Control Center（控制中心），点击右上角红圈「+」即可新建 Windows 11 虚拟机"
+  eager
+/>
+
+<StepBadge label="步骤 02" />
+
+## 安装 Windows 11 ARM64（一键在线 / 离线 ISO 双方案）
+
+Parallels Desktop 启动后会自动弹出「安装助手」，提供两种安装路径：
+
+### 方式 A：一键自动下载并安装（最省心，网络良好首选）
+
+1. 在安装助手主界面选择 **「从 Microsoft 获取 Windows 11」**，点击 **`安装 Windows`**。
+2. PD 会自动从微软服务器拉取最新版 **Windows 11 ARM64**、自动配置虚拟 TPM 2.0 与 UEFI，并全自动跑完系统部署与驱动安装（全程无需手动点下一步，约 10–15 分钟）。
+
+### 方式 B：使用本地离线 ISO 手动安装（国内网络下载慢/失败必用）
+
+1. 在安装助手右上角点击 **`+`** 或选择 **「安装 Windows 或其他操作系统（从 DVD 或镜像文件）」**。
+2. 将提前下载好的 **ARM64** 格式 `.iso` 文件直接拖入窗口（或手动浏览选择）。
+3. 按提示选择主要用途（一般选「生产力」即可），点击继续并等待系统安装完成。
+
+<Callout type="danger" title="高频报错：一键下载进度条卡死 / 失败 / 安装中途蓝屏">
+  <p><strong>1. 在线拉取卡住或报下载失败：</strong>国内直连微软镜像服务器偶发断流导致镜像校验失败，直接改用上方<strong>方式 B（本地离线 ARM64 ISO）</strong>即可 100% 绕过网络波动。</p>
+  <p><strong>2. 安装蓝屏或无法引导：</strong>请核对 ISO 文件名必须包含 <strong>ARM64</strong>——M1–M5 Mac 误导入 x64（Intel/AMD）镜像必然报错或蓝屏；同时确保 Parallels Desktop 已更新至最新版本。</p>
+</Callout>
+
+<Figure
+  src="/images/macos-win11-parallels/02-create-new-vm.webp"
+  alt="Parallels Desktop 新建虚拟机双入口：在线获取 Windows 11 与本地镜像安装"
+  caption="官方界面图（来源：Parallels 官方知识库）：左侧为「Get Windows 11 from Microsoft」一键下载安装，右侧为「Install Windows... from an image file」本地离线 ISO 入口"
+/>
+
+<Figure
+  src="/images/macos-win11-parallels/03-install-windows.webp"
+  alt="Parallels Desktop 一键下载并安装 Windows 11 确认页"
+  caption="官方界面图（来源：Parallels 官方知识库）：确认界面点击右下角蓝色「Install Windows」按钮，PD 会全自动完成下载、配置 vTPM 与系统部署"
+/>
+
+<StepBadge label="步骤 03" />
+
+## 首次进入桌面与确认 Parallels Tools 驱动
+
+1. 安装完成后会自动进入 Windows 11 桌面，Parallels Desktop 默认会自动安装 **Parallels Tools**（包含显卡高分屏自适应、网卡、音频、Mac 触控板手势与双向剪贴板）。
+2. 若使用离线 ISO 安装后发现分辨率未自适应或无法复制粘贴，点击 Mac 顶部菜单栏 **`操作（Actions）→ 安装 / 重新安装 Parallels Tools`**，按提示安装并重启即可。
+
+<Callout type="info" title="Windows 激活与跳过联网建本地账户提示">
+  <p><strong>关于激活：</strong>通过 PD 安装的 Windows 11 ARM64 同样需要正版微软密钥激活；未激活状态下仅限制换壁纸等个性化设置，日常办公软件均可正常使用。</p>
+  <p><strong>关于离线本地账户：</strong>若使用本地 ISO 安装时卡在联网页或不想绑定微软账号，可在联网界面按 <code>Fn + Shift + F10</code> 呼出命令行，输入下方任一命令即可跳过联网创建本地账户。</p>
+</Callout>
+
+<CommandBox
+  title="OOBE 跳过联网创建本地账户命令（在黑框 CMD 中输入）"
+  commands={[
+    {
+      label: '经典命令（回车后自动重启出现「我没有 Internet 连接」）',
+      command: 'OOBE\\BYPASSNRO',
+    },
+    {
+      label: '新版兜底命令（若最新 Win11 镜像提示找不到 bypassnro 时改用此条）',
+      command: 'start ms-cxh:localonly',
+    },
+  ]}
+/>
+
+<Figure
+  src="/images/macos-win11-parallels/04-install-complete.webp"
+  alt="Parallels Desktop 自动部署 Windows 11 完成界面"
+  caption="官方界面图（来源：Parallels 官方知识库）：看到绿色对勾「Installation Complete」后点击继续并同意微软许可协议即可直接进入 Windows 11 桌面"
+/>
+
+<StepBadge label="步骤 04" />
+
+## 合理分配 CPU 与内存（防卡顿核心）
+
+默认情况下 PD 会按「自动」分配资源，但在 8 GB 或 16 GB 内存的 Mac 上手动限定上限往往更稳更流畅：
+
+1. 先在 Windows 内**彻底「关机」**（不能是挂起或暂停状态）。
+2. 打开 Parallels 控制中心，点击虚拟机右侧的 **齿轮图标（配置）→ 硬件 → CPU 与内存 → 手动**。
+3. 推荐配置：
+   - **8 GB 统一内存 Mac**：分配 **4 核 CPU + 4 GB 内存**（运行虚拟机前尽量关掉 Mac 后台重度软件）；
+   - **16 GB Mac**：分配 **4 核 CPU + 6–8 GB 内存**；
+   - **24 GB+ Mac**：Pro 版可按需分配 **6–8 核 CPU + 8–16 GB 内存**（Standard 版单机上限为 4 核 + 8 GB）。
+
+<Callout type="warning" title="性能避坑：切勿把 Mac 资源全部分给虚拟机">
+  不要把物理 Mac 的所有核心或超过一半的内存全部分配给 Windows，否则 macOS 宿主机自身会频繁触发磁盘交换（Swap），反而导致两个系统一起卡顿发热。
+</Callout>
+
+<StepBadge label="步骤 05" />
+
+## 显示模式（融合模式）与「共享桌面」避坑设置
+
+Parallels Desktop 的核心体验在于与 macOS 的深度融合，但有两个设置建议第一时间按需调好：
+
+### 一、切换融合模式（Coherence）与窗口模式
+
+- **融合模式（Coherence）**：点击 Mac 顶部菜单 `视图 → 进入融合模式`，Windows 桌面与任务栏会隐藏，Windows 软件会直接作为独立窗口显示在 macOS 桌面上，适合日常轻办公。
+- **窗口 / 全屏模式**：若需要完整的 Windows 桌面环境、玩游戏或使用多窗口专业软件，在顶部菜单 `视图 → 退出融合模式` 即可切回传统窗口或独立全屏空间。
+
+<Figure
+  src="/images/macos-win11-parallels/05-coherence-mode.webp"
+  alt="Parallels Desktop Coherence 融合模式效果"
+  caption="官方界面图（来源：Parallels 官方知识库）：Coherence 融合模式下，Windows 开始菜单与 Excel/Word/Teams 等应用直接融入 macOS 程序坞（带红色双竖线标志）"
+/>
+
+### 二、关闭「共享配置文件」与快捷键无缝映射
+
+- **Mac 快捷键零成本过渡**：PD 默认已把 macOS 常用的 `Command + C / V / X / Z / A` 无缝映射为 Windows 里的复制、粘贴、剪切、撤销与全选，不需要像其他虚拟机那样强行改按 `Ctrl` 键；如需自定义可在 Mac 顶部菜单 `Parallels Desktop → 偏好设置 → 快捷键` 里微调。
+
+<Callout type="warning" title="小红书最高频踩坑：Mac 与 Windows 桌面混在一起 / 微信网银报错">
+  PD 默认开启「共享配置文件」，会把 Mac 的桌面、下载、文稿直接映射到 Windows 里——不仅两边桌面文件混杂，而且部分国产软件（如微信 PC 版、网银控件、工程软件）对虚拟网络路径不兼容，容易报「路径无效 / 无法写入」。
+  <p><strong>推荐解法：</strong>打开虚拟机 <strong>配置 → 选项 → 共享 → 共享 Mac</strong>，取消勾选 <strong>「将 Mac 文件夹与 Windows 共享（共享配置文件）」</strong>，让 Windows 使用干净独立的 C 盘桌面与下载目录；平时互传文件直接鼠标拖拽或复制粘贴即可。</p>
+</Callout>
+
+<StepBadge label="步骤 06" tone="emerald" />
+
+## 磁盘空间回收与安全快照（防止 Mac 硬盘爆满）
+
+很多朋友用了一两个月 PD 后发现 Mac 硬盘莫名其妙少了 80–100 GB，哪怕在 Windows 里删掉了大文件，Mac 空间也没回来——这是因为 `.pvm` 虚拟磁盘容器默认只会自动变大，不会自动缩容。
+
+### 一、手动释放磁盘空间
+
+1. 在 Windows 内**彻底「关机」**（非挂起/休眠）。
+2. 点击 Mac 顶部菜单栏 **`文件 → 释放磁盘空间...`**，勾选需要回收的项目并点击 **`回收`**。
+
+### 二、开启自动回收（省心推荐）
+
+- 彻底关机后进入虚拟机 **`配置 → 通用`**，勾选 **「关机时回收磁盘空间」**，以后每次正常关机都会自动瘦身。
+
+### 三、养成「拍快照」习惯与外置 SSD 运行
+
+- **操作前先拍快照**：在安装大型专业软件、系统大版本更新或折腾注册表前，点击 Mac 顶部菜单 **`操作 → 拍快照`**。一旦系统翻车，10 秒即可一键还原（注意：确认稳定后记得清理无用旧快照，避免占用过多空间）。
+- **256 GB Mac 存外置高速 SSD**：彻底关机后，可将 `~/Parallels/` 下的 `.pvm` 虚拟机文件直接拷贝到 **10 Gbps+ 外置移动固态硬盘（格式化为 APFS）** 中双击运行，释放 Mac 内置存储。
+
+<Callout type="danger" title="关键警告：磁盘回收期间绝对不要强行退出">
+  执行「释放磁盘空间」时请耐心等待进度条 100% 完成，期间<strong>切勿强制退出 Parallels Desktop 或合盖断电</strong>，否则极易导致 <code>.pvm</code> 虚拟磁盘结构损坏（报错「读磁盘错误」）。
+</Callout>
+
+<StepBadge label="安全警示" tone="indigo" />
+
+## 理性避坑：市面上常见盗版 / 破解套路及真实隐患
+
+在小红书、电商平台或网盘群里，经常能看到「永久免费破解版」「几十元买断激活」等宣传。作为工具分享，这里客观梳理一下市面上常见的三类非官方形态，以及它们在 macOS 上真实存在的安全与稳定性隐患，帮助你做理性判断（**本指南不提供也不推荐任何盗版或破解工具**）：
+
+### 一、市面上常见的三类非官方「盗版 / 破解」形态
+
+1. **第三方二次打包的「免激活 / 绿色安装包」**：通过破坏官方数字签名、篡改主程序校验逻辑后重新打包成 DMG 分发，安装时往往要求用户在 macOS「隐私与安全性」里强制放行未知来源应用。
+2. **补丁脚本 / 劫持型激活**：通过在终端以管理员权限（`sudo`）运行来路不明的脚本、替换系统框架动态库或修改本地 Hosts 文件来屏蔽官方联网验证，部分甚至要求关闭 macOS 的 **SIP（系统完整性保护）**。
+3. **非官方低价「共享账号 / 拼车激活码」**：在二手或第三方平台低价售卖的多人共享许可、企业盗刷/黑卡密钥，表面价格极低但随时可能被官方风控回收。
+
+### 二、使用盗版 / 破解版的四大真实隐患
+
+1. **高危隐私与资产窃密风险（最致命）**：
+   虚拟机软件本身需要极高的系统权限（完全磁盘访问、键盘输入监听、网络桥接）。近年来针对 macOS 破解软件的恶意木马（如窃取浏览器 Cookie、钥匙串密码、云盘/钱包数据的信息窃密程序）极为高发；一旦在终端输入开机密码执行了被加料的脚本或关闭了 SIP，整台 Mac 的安全防线几乎完全敞开。
+2. **macOS 系统更新后直接失效，甚至损毁虚拟机资料**：
+   Apple 每次推送 macOS 安全更新或大版本升级后，签名被破坏的破解版极易闪退打不开、卡在启动界面，甚至引发 `.pvm` 虚拟磁盘异常，导致 Windows 里辛辛苦苦整理的工作文档、工程项目面临无法读取的风险。
+3. **功能残缺与隐蔽报错频发**：
+   由于屏蔽了联网校验或改动了核心组件，破解版常出现 **Parallels Tools 无法正常更新**、Coherence 融合模式花屏、USB 外设/网银 U 盾无法识别、频繁弹出验证异常窗口等问题，反而耽误正常工作效率。
+4. **低价激活码随时吊销、售后归零**：
+   非官方渠道购买的廉价密钥一旦被 Parallels 检测到异常激活或黑卡退款，会直接远程封禁失效，不仅损失费用，还会打断正在进行的工作。
+
+<Callout type="danger" title="安全底线与零成本合规替代建议">
+  <p><strong>安全原则：</strong>切勿在主力工作 Mac 上关闭 <code>SIP</code>，更不要在终端里随意输入管理员密码运行来路不明的「一键激活脚本」。</p>
+  <p><strong>省钱合规方案：</strong>如果你不想为虚拟机付费，请直接使用本专辑第 02 篇的 <PostLink slug="macos-install-win11-vmware-fusion-26h2">VMware Fusion 26H2（Broadcom 官方永久免费）</PostLink>——官方原版、安全可更新、零费用；如果确实刚需 Parallels Desktop 的融合模式与极致体验，建议先用官方 14 天免费试用，并在校师生优先申请官方教育 5 折优惠或趁官方大促入手正版。</p>
+</Callout>
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+高频避坑解法已全部嵌入上方对应步骤，遇到异常时可按以下 4 项快速回查：
+
+<FaqGrid
+  items={[
+    {
+      q: 'Q1. 一键下载 Windows 11 卡住、失败或安装蓝屏？',
+      reason: '国内直连微软服务器断流，或误导入了 x64 镜像 / PD 版本过旧。',
+      solution: '详见「步骤 02」：升级到最新版 PD，并改用从微软官网下载的本地离线 ARM64 ISO 拖入安装。',
+      accent: 'rose',
+    },
+    {
+      q: 'Q2. Mac 和 Windows 桌面混在一起，或软件提示文件只读/拒绝访问？',
+      reason: '默认开启了「共享配置文件」，或 macOS 未授予 PD 完全磁盘访问权限。',
+      solution: '详见「步骤 01 与步骤 05」：在 macOS 隐私设置中开启完全磁盘访问权限，并在 PD 配置 → 选项 → 共享中关闭「共享配置文件」。',
+      accent: 'amber',
+    },
+    {
+      q: 'Q3. Windows 删了大文件，但 Mac 硬盘空间依然爆满？',
+      reason: '虚拟硬盘容器（.pvm）默认动态扩容但不会自动缩容，或积压了大量旧快照。',
+      solution: '详见「步骤 06」：彻底关机后点顶部菜单「文件 → 释放磁盘空间」，并定期清理不再需要的旧快照。',
+      accent: 'sky',
+    },
+    {
+      q: 'Q4. 软件兼容边界与卡顿排查？',
+      bullets: [
+        '8 GB 内存 Mac 固定分配 4 核 + 4 GB 内存；16 GB Mac 分配 4 核 + 6–8 GB 内存最稳妥。',
+        '日常办公软件通过 Windows 11 ARM64 内置 Prism 流畅兼容，但带内核级反作弊的大型端游与老旧硬件驱动仍可能不兼容。',
+        '若仅轻度使用不想付费，可直接切换本专辑第 02 篇的免费 VMware Fusion 方案。',
+      ],
+      accent: 'emerald',
+    },
+  ]}
+/>
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **Parallels Desktop 官方下载与 14 天免费试用**：[parallels.com/products/desktop/download](https://www.parallels.com/products/desktop/download/)
+- **Parallels Desktop 官方产品与版本对比页（Standard / Pro）**：[parallels.com/products/desktop](https://www.parallels.com/products/desktop/)
+- **Parallels 官方知识库（KB：磁盘回收、共享配置与故障排查）**：[kb.parallels.com](https://kb.parallels.com/)
+- **Microsoft Windows 11 ARM64 官方 ISO 下载页**：[microsoft.com/zh-cn/software-download/windows11arm64](https://www.microsoft.com/zh-cn/software-download/windows11arm64)
+- **Microsoft 官方文档：Apple Silicon Mac 上运行 Windows 11 ARM64 授权说明**：[support.microsoft.com — Windows 11 on Mac](https://support.microsoft.com/zh-cn/windows/options-for-using-windows-11-with-mac-computers-with-apple-m1-m2-and-m3-chips-cd15fd62-9b34-4b78-b0bc-121baa3c568c)

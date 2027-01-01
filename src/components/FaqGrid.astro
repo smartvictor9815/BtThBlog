@@ -1,0 +1,62 @@
+---
+interface FaqItem {
+  q: string;
+  reason?: string;
+  solution?: string;
+  bullets?: string[];
+  accent: 'rose' | 'sky' | 'amber' | 'emerald';
+}
+
+interface Props {
+  items: FaqItem[];
+}
+
+const { items } = Astro.props;
+
+const badgeStyles = {
+  rose: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
+  sky: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
+  amber: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  emerald: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+};
+---
+
+<div class="my-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+  {
+    items.map((item, idx) => (
+      <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-5">
+        <div class="flex items-start gap-2.5">
+          <span
+            class={`mt-0.5 inline-flex shrink-0 items-center rounded-md px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${badgeStyles[item.accent]}`}
+          >
+            Q{idx + 1}
+          </span>
+          <h3 class="!mt-0 !mb-2 text-sm font-bold leading-snug text-[var(--text-primary)]">
+            {item.q.replace(/^Q\d+\.\s*/, '')}
+          </h3>
+        </div>
+        <div class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          {item.reason && (
+            <p class="!m-0">
+              <strong>原因：</strong>
+              {item.reason}
+            </p>
+          )}
+          {item.solution && (
+            <p class="!m-0">
+              <strong>解决：</strong>
+              {item.solution}
+            </p>
+          )}
+          {item.bullets && (
+            <ul class="!my-1 !pl-4 space-y-1">
+              {item.bullets.map((b) => (
+                <li>{b}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    ))
+  }
+</div>
