@@ -14,7 +14,7 @@ const {
   title,
   description = '坂田探花 · 专辑志 — 以专辑形式沉淀实战教程与效率指南，一条链接分享给朋友。',
   ogType = 'website',
-  ogImage = '/og-cover.png',
+  ogImage = '/og-cover.png?v=2',
 } = Astro.props;
 
 const siteName = '坂田探花 · 专辑志';
@@ -70,7 +70,7 @@ const isHomeActive = !isSeriesActive && !currentPath.includes('/posts');
           class="group flex min-w-0 items-center gap-3 text-[var(--text-primary)] no-underline"
         >
           <img
-            src={withBase('/logo-mark.webp')}
+            src={withBase('/logo-mark.webp?v=2')}
             alt="坂田探花品牌徽标"
             width="36"
             height="36"
