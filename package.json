@@ -7,7 +7,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "deploy:cf": "astro build && npx wrangler pages deploy dist --project-name btth-blog"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.2.5",

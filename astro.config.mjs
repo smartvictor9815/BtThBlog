@@ -2,9 +2,8 @@ import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import tailwindcss from '@tailwindcss/vite';
 
-// 部署到自定义域名或 GitHub Pages 子路径时，可通过环境变量配置：
-// SITE_URL="https://yourdomain.com" BASE_PATH="/" pnpm build
-const site = process.env.SITE_URL || undefined;
+// 优先级：自定义域名环境变量 SITE_URL > Cloudflare Pages 自动注入的 CF_PAGES_URL
+const site = process.env.SITE_URL || process.env.CF_PAGES_URL || undefined;
 const base = process.env.BASE_PATH || '/';
 
 export default defineConfig({
