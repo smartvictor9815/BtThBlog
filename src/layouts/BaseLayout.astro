@@ -47,8 +47,9 @@ const isHomeActive = !isSeriesActive && !currentPath.includes('/posts');
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
     <meta name="theme-color" content="#0369a1" />
-    <link rel="icon" type="image/png" href={withBase('/favicon.png')} />
-    <link rel="apple-touch-icon" href={withBase('/avatar.webp')} />
+    <link rel="icon" href={withBase('/favicon.ico?v=2')} sizes="any" />
+    <link rel="icon" type="image/png" href={withBase('/favicon.png?v=2')} sizes="64x64" />
+    <link rel="apple-touch-icon" href={withBase('/avatar.webp?v=2')} />
     <script is:inline>
       (function () {
         const stored = localStorage.getItem('btth-theme');
