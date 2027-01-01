@@ -1,7 +1,7 @@
 ---
 title: 'MacOS安装VMware Fusion操作指南'
 subtitle: '零基础一步到位：安装包下载、VMware Fusion 安装、Windows 11 ARM64 部署、VMware Tools 驱动增强与 128 GB 硬盘配置'
-description: '适用于所有 Apple Silicon Mac（M1–M5 全系芯片）用户的保姆级实拍图文指南：附官方免费版 VMware Fusion 26H2 与 Windows 11 专业版简体中文 ARM64 镜像下载地址（NAS + 官方双渠道）、10 张全流程标注截图及常见问题排查。'
+description: '适用于所有 Apple Silicon Mac（M1–M5 全系芯片）用户的保姆级实拍图文指南：附 VMware Fusion 26H2（NAS 免密码直下 + Broadcom 官方双渠道）、Windows 11 ARM64 微软官方镜像下载、10 张全流程标注截图及常见问题排查。'
 series: 'macos-vm-guide'
 seriesOrder: 2
 pubDate: 2027-01-01
@@ -27,11 +27,11 @@ import PostLink from '../../components/PostLink.astro';
   items={[
     {
       num: '01',
-      title: '安装包在线下载',
+      title: '安装包获取方式',
       lines: [
-        '统一打包在 NAS 分享目录 MacOS_Win11',
-        '访问密码：234567（下方支持一键复制）',
-        '包含 DMG 安装包与中文 / 英文版 ISO 镜像',
+        'VMware Fusion：支持 NAS 免密码直下或 Broadcom 官网',
+        'Windows 11 ISO：微软 ARM64 官网直接免费下载',
+        '无需翻找第三方网盘，源头清晰可靠',
       ],
     },
     {
@@ -59,54 +59,54 @@ import PostLink from '../../components/PostLink.astro';
 
 ## 环境要求与在线下载安装包
 
-在开始安装前，请先确认设备空间充足并**任选下方「方式一 NAS 直下」或「方式二 官方渠道」之一**，提前把两个离线安装包下载到本地：
+在开始安装前，请先确认设备空间充足，并提前把 **VMware Fusion 安装包**与 **Windows 11 ARM64 官方镜像**下载到本地：
 
 1. **设备要求**：Apple Silicon（M1–M5 全系），建议 **16 GB+ 内存**、磁盘可用空间 **≥ 80 GB**（256 GB 小硬盘 Mac 可将虚拟机存放在外置 10 Gbps+ 高速 SSD 上运行，详见文末进阶配置）。
-2. **获取以下 2 个安装包到本地**（若走方式一 NAS，打开链接输入密码 `234567` → 双击进入 `MacOS_Win11` 点击右侧 `↓` 下载；若走方式二官方渠道，分别从 Broadcom 与 Microsoft 官网下载即可）：
-   - `VMware-Fusion-26H2-25993742_universal.dmg`（约 533 MB）
-   - `Windows11_26100.4349_Professional_zh-cn_arm64.iso`（约 5.16 GB）
+2. **下载 VMware Fusion 26H2 安装包**（`VMware-Fusion-26H2-25993742_universal.dmg`，约 533 MB）：可直接使用下方 **NAS 免密码直下链接**（免注册 Broadcom 账号），也可前往 Broadcom 官方支持门户下载。
+3. **下载 Windows 11 ARM64 官方镜像**（约 5.16 GB）：**直接从微软官网 ARM64 专属下载页获取**（选择 `Windows 11 (multi-edition ISO for ARM64 devices)` → `简体中文`），不再通过 NAS 分发。
 
 <CopyBox
-  title="方式一：NAS 打包直下（免注册 · 一站下载 DMG 与 ISO）"
-  subtitle="点击右侧按钮直接打开或一键复制链接与密码；如遇访问高峰导致 NAS 限速，可直接切换下方方式二官方直下"
+  title="一、VMware Fusion 26H2 安装包下载（NAS 免密码直下 / 官方双渠道）"
+  subtitle="仅提供 533 MB 的 VMware Fusion 安装包；如遇 NAS 访问高峰限速，可直接切换下方 Broadcom 官网渠道"
   items={[
     {
-      label: 'NAS 分享链接（同时包含 VMware Fusion 26H2 DMG 与 Win11 ARM64 中/英文 ISO）',
-      value: 'http://szvkt.top:7000/share.cgi?ssid=7f76faf3cec94bd3a8966e5ebc298de1',
-      href: 'http://szvkt.top:7000/share.cgi?ssid=7f76faf3cec94bd3a8966e5ebc298de1',
+      label: 'NAS 免密码直下（直接打开点击右侧 ↓ 下载 DMG，无需注册）',
+      value: 'http://szvkt.top:7000/share.cgi?ssid=e4ef7f81eda541eab44c6b41b21426cc',
+      href: 'http://szvkt.top:7000/share.cgi?ssid=e4ef7f81eda541eab44c6b41b21426cc',
     },
-    {
-      label: '访问密码（解锁后双击进入 MacOS_Win11）',
-      value: '234567',
-    },
-  ]}
-/>
-
-<CopyBox
-  title="方式二：官方下载渠道（Broadcom & Microsoft 原版）"
-  subtitle="如需直接从官方渠道获取最新版本，可使用下方官方下载入口"
-  items={[
     {
       label: 'VMware Fusion 官方下载（Broadcom Support Portal · 需登录免费 Broadcom 账号）',
       value: 'https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Fusion',
       href: 'https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Fusion',
     },
+  ]}
+/>
+
+<CopyBox
+  title="二、Windows 11 ARM64 镜像官方下载（Microsoft 官网直下）"
+  subtitle="Windows 11 镜像仅提供微软官方原版渠道，下载时务必选择 ARM64 多版本 ISO → 简体中文"
+  items={[
     {
-      label: 'Windows 11 ARM64 官方镜像（Microsoft ARM64 专属下载页 · 选择多版本 ISO → 简体中文）',
+      label: 'Microsoft Windows 11 ARM64 官方下载页（简体中文）',
       value: 'https://www.microsoft.com/zh-cn/software-download/windows11arm64',
       href: 'https://www.microsoft.com/zh-cn/software-download/windows11arm64',
+    },
+    {
+      label: '全球备用直达页（若中文页自动跳转常规 x64 页时使用，同样可选简体中文）',
+      value: 'https://www.microsoft.com/en-us/software-download/windows11arm64',
+      href: 'https://www.microsoft.com/en-us/software-download/windows11arm64',
     },
   ]}
 />
 
 <Callout type="info" title="下载避坑提示（必看）">
-  镜像约 5.16 GB，请等待浏览器进度条 100% 完成后再开始安装；Apple Silicon（M1–M5 全系）<strong>必须使用 ARM64 架构镜像</strong>，切勿下成常见的 x64（Intel/AMD）版本。若在 Broadcom 官网遇到 <code>Account verification is Pending</code>，请先登录门户进入右上角 <code>My Profile → Build your Profile</code> 补全必填资料（建议用 Outlook / Gmail 邮箱），或直接使用上方「方式一 NAS 打包直下」免注册获取。
+  镜像约 5.16 GB，请等待浏览器进度条 100% 完成后再开始安装；Apple Silicon（M1–M5 全系）<strong>必须使用 ARM64 架构镜像</strong>，切勿下成常见的 x64（Intel/AMD）版本。若在 Broadcom 官网遇到 <code>Account verification is Pending</code>，请先登录门户进入右上角 <code>My Profile → Build your Profile</code> 补全必填资料（建议用 Outlook / Gmail 邮箱），或直接使用上方「NAS 免密码直下」获取 VMware Fusion 安装包。
 </Callout>
 
 <Figure
   src="/images/macos-win11-vmware/01-download-portal.webp"
-  alt="Share Link 官方安装包下载页实拍截图"
-  caption="实拍截图：① 打开分享链接并输密码 234567 解锁 ② 下载 VMware DMG 安装包 ③ 下载 Win11 简体中文 ISO 镜像"
+  alt="Share Link VMware Fusion 26H2 安装包免密码下载页实拍截图"
+  caption="实拍截图：① 打开 NAS 分享链接（免密码直接进入） ② 点击右侧 ↓ 图标下载 VMware Fusion 26H2 DMG（533 MB）；Windows 11 ARM64 镜像请直接从上方微软官网下载"
   eager
 />
 
@@ -360,7 +360,7 @@ Windows 11 强制要求 TPM 2.0，VMware Fusion 通过加密虚拟机配置文�
     {
       q: 'Q1. Broadcom 官网下载提示 Account verification is Pending？',
       reason: '账号资料未完善或新注册邮箱触发审核等待。',
-      solution: '进入 Broadcom 右上角 My Profile → Build your Profile 补全必填资料（建议用 Outlook/Gmail），或直接使用「准备阶段」的 NAS 打包直下免注册获取。',
+      solution: '进入 Broadcom 右上角 My Profile → Build your Profile 补全必填资料（建议用 Outlook/Gmail），或直接使用「准备阶段」的 NAS 免密码直下获取 VMware Fusion 安装包。',
       accent: 'amber',
     },
     {
