@@ -119,13 +119,14 @@ test('标签筛选与回退', async ({ page }) => {
 });
 
 test('受保护专辑全站隐身，错误口令拦截，一次解锁整本 8 篇连读与图文复制正常', async ({ page }) => {
-  // 1. 首页与公开专辑广场完全不暴露私密专辑与已移除空专辑
+  // 1. 首页展示公开新专辑 ai-agent-guide，但完全不暴露受保护专辑 network-guide
   await page.goto('/');
+  await expect(page.locator('a[href*="ai-agent-guide"]').first()).toBeVisible();
   await expect(page.locator('a[href*="network-guide"]')).toHaveCount(0);
-  await expect(page.locator('a[href*="ai-agent-guide"]')).toHaveCount(0);
   await expect(page.locator('a[href*="network-00-"]')).toHaveCount(0);
   await expect(page.locator('a[href*="network-01-"]')).toHaveCount(0);
   await page.goto('/series/');
+  await expect(page.locator('a[href*="ai-agent-guide"]').first()).toBeVisible();
   await expect(page.locator('a[href*="network-guide"]')).toHaveCount(0);
 
   // 2. 直链打开受保护专辑页：默认锁定、noindex、未解密前不可见 8 篇目录

@@ -1,0 +1,13 @@
+{
+  "slug": "ai-agent-guide",
+  "title": "AI Agent 主流工具安装完全指南",
+  "subtitle": "以 CC Switch 为总控台，一站式搞定主流 AI 编程 Agent 安装、API 供应商配置与协议互通",
+  "description": "面向开发者与效率玩家的 AI Agent 实战专辑：从开源总控台 CC Switch 入手，系统梳理 Claude Code、Codex CLI、Gemini CLI、OpenCode、OpenClaw 与 GitHub Copilot CLI 的官方安装、多供应商 API 配置及主流大模型协议转换排错。",
+  "cover": "/og/ai-agent-guide.png",
+  "badge": "专辑 02",
+  "status": "连载中",
+  "accent": "indigo",
+  "tags": ["AI Agent", "CC Switch", "Claude Code", "Codex", "Gemini CLI", "OpenCode"],
+  "order": 2,
+  "updatedAt": "2027-01-02"
+}

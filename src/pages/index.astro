@@ -1,7 +1,6 @@
 ---
 import { catalog, dateText, lastEdit } from '../utils/content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import AuthorXhsCard from '../components/AuthorXhsCard.astro';
 import SeriesCard from '../components/SeriesCard.astro';
 import { withBase } from '../utils/url';
 
@@ -155,5 +154,4 @@ const isSingleSeries = allSeries.length === 1;
       }
     </div>
   </section>
-  <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8"><AuthorXhsCard /></div>
 </BaseLayout>

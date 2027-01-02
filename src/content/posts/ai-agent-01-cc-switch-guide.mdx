@@ -1,0 +1,400 @@
+---
+title: '以 CC Switch 玩转主流 AI Agent：三类工具官方安装、模型切换与协议转换全解析'
+subtitle: '条理清晰四步走：① 装 CC Switch 总控台 → ② 三类工具官方安装（Claude Desktop / ChatGPT 桌面版 / DeepSeek、WorkBuddy 等）→ ③ 模型配置与随时切换 → ④ 四大 API 协议格式互转'
+description: '从开源总控台 CC Switch（v4.0.67）出发，将主流 AI Agent 安装清晰划分为三大类（Claude Desktop、ChatGPT 桌面版、及其他含 DeepSeek、WorkBuddy、Gemini CLI、OpenCode、OpenClaw 等），随后系统讲透怎么配置与更换模型、三种生效机制以及四大 API 协议格式之间的自动转换。'
+series: 'ai-agent-guide'
+seriesOrder: 1
+tool: 'CC Switch'
+goal: '统一管理主流 AI Agent 与 API'
+pubDate: 2027-01-02
+updatedDate: 2027-01-02
+readingTime: '约 13 分钟'
+estimatedDuration: '约 10–15 分钟'
+appliesTo: 'macOS / Windows / Linux 全平台'
+difficulty: '零基础友好'
+tags: ['AI Agent', 'CC Switch', 'Claude Desktop', 'ChatGPT', 'DeepSeek', 'WorkBuddy', 'API 协议']
+faq:
+  - q: Q1. macOS 双击打开 CC Switch 提示「无法验证开发者」或「已损坏」？
+    reason: 开源桌面端未走 Mac App Store 上架，首次启动会被 macOS Gatekeeper 拦截。
+    solution: 按步骤 01 确保从 ccswitch.io 或 GitHub Releases 官方下载，随后在「系统设置 → 隐私与安全性」点击「仍要打开」，或执行 xattr 放行命令即可。
+    accent: rose
+    target: 步骤 01
+  - q: 'Q2. 安装命令行 Agent 时提示「command not found: npm」、权限不足或下载超时？'
+    reason: 本机尚未安装 Node.js 22 LTS，或者终端未配置可用的网络代理导致拉取官方包超时。
+    solution: 按步骤 02 优先使用各工具提供的独立官方安装脚本（无需预装 Node.js）；若使用 npm 安装请先装好 Node.js 22 LTS 并确认终端代理已打通。
+    accent: amber
+    target: 步骤 02
+  - q: Q3. 在 CC Switch 里更换了供应商或模型，为什么工具里还是旧账号或报 401？
+    reason: 终端或 Claude Desktop 未重启导致仍在读取旧缓存，或系统环境变量里手动写入的 ANTHROPIC_BASE_URL / OPENAI_API_KEY 覆盖了配置文件。
+    solution: 按步骤 03 重新打开终端窗口（Claude Desktop 需彻底退出重启）；若仍不生效，清理 shell 配置文件中的旧手动环境变量。
+    accent: sky
+    target: 步骤 03
+  - q: Q4. 在 Claude Code / Desktop 或 Codex 中接入 DeepSeek / Kimi / Ollama 报 404 或 405？
+    reason: 上游接口只支持 /v1/chat/completions，与工具原生请求格式不一致且未开启本地路由转换。
+    solution: 按步骤 04 在「高级选项 → 上游格式」选择 OpenAI Chat Completions，并切到应用页「路由」标签点击「开始路由」（默认 127.0.0.1:15721）。
+    accent: emerald
+    target: 步骤 04
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import CommandBox from '../../components/CommandBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import Figure from '../../components/Figure.astro';
+
+现在主流 AI 编程与办公 Agent 百花齐放，每款工具都有自己的配置格式（JSON / TOML / YAML / `.env`）。作为本专辑第 01 篇，我们以目前最好用的开源总控台 **`CC Switch`（`v4.0.67`）** 为主线，按最清晰的 **4 步逻辑** 梳理：**① 先装总控台 → ② 按三大类装好主流 Agent（Claude Desktop / ChatGPT 桌面版 / DeepSeek、WorkBuddy 等）→ ③ 怎么配置与随时更换模型 → ④ 四大 API 协议格式之间怎么自动转换**。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '先装统一总控台',
+      lines: [
+        '开源免费（MIT），覆盖 Win/Mac/Linux',
+        '免手改 JSON / TOML / YAML 配置',
+        '统一管 20+ 工具、API、MCP 与 Skills',
+      ],
+    },
+    {
+      num: '02',
+      title: '三类工具官方安装',
+      lines: [
+        '第一类：Claude Desktop / Code',
+        '第二类：ChatGPT 桌面版 / Codex',
+        '第三类：DeepSeek / WorkBuddy / 开源',
+      ],
+    },
+    {
+      num: '03',
+      title: '模型切换与协议互转',
+      lines: [
+        '切换 / 共存 / 聚合三种生效机制',
+        '打通四大常见 API 返回协议格式',
+        '本地路由（15721）自动转换防 404',
+      ],
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 01" tone="indigo" />
+
+## 先装总控台：CC Switch 官方下载与跨平台安装
+
+`CC Switch` 基于 Tauri 2 构建，体积轻巧且完全开源，支持 macOS、Windows 与 Linux 全平台。下载时请务必只认准以下两个官方入口：
+
+<CopyBox
+  title="CC Switch 唯一官方下载入口"
+  subtitle="当前最新稳定版 v4.0.67（MIT 开源协议，免费无捆绑），请勿从第三方下载站获取"
+  items={[
+    {
+      label: 'CC Switch 唯一官方网站',
+      value: 'https://ccswitch.io',
+      href: 'https://ccswitch.io',
+    },
+    {
+      label: 'GitHub Releases 官方发布页（farion1231/cc-switch）',
+      value: 'https://github.com/farion1231/cc-switch/releases',
+      href: 'https://github.com/farion1231/cc-switch/releases',
+    },
+  ]}
+/>
+
+### 跨平台选包对照表（v4.0.67）
+
+| 操作系统 | 推荐安装包 / 命令 | 大小 | 选择建议 |
+| :--- | :--- | :---: | :--- |
+| **macOS** | `CC-Switch-v4.0.67-macOS.dmg` 或 Homebrew | 51.0 MB | 拖入「应用程序」即用，或用下方 `brew` 命令一键安装 |
+| **Windows（x64）** | `CC-Switch-v4.0.67-Windows.msi` | 20.7 MB | **绝大多数 Windows 电脑首选**（免安装用户选 `Portable.zip`） |
+| **Windows（ARM64）** | `CC-Switch-v4.0.67-Windows-arm64.msi` | 20.1 MB | 骁龙本或 Mac 虚拟机里的 Win11 ARM64 |
+| **Linux** | `.AppImage` / `.deb` / `.rpm` | 25–100 MB | Ubuntu / Debian 选 `.deb`，通用选 `.AppImage` |
+
+<CommandBox
+  title="macOS Homebrew 一键安装与首次打开隔离放行"
+  commands={[
+    {
+      label: '① 使用 Homebrew 安装官方 CC Switch',
+      command: 'brew install --cask cc-switch',
+    },
+    {
+      label: '② 若首次双击提示「无法验证开发者 / 已损坏」，手动放行后重试',
+      command: 'xattr -dr com.apple.quarantine "/Applications/CC Switch.app"',
+    },
+  ]}
+/>
+
+<Figure
+  src="/images/ai-agent-cc-switch/01-cc-switch-main.webp"
+  alt="CC Switch 官方中文主界面截图，展示多个模型供应商卡片、当前使用状态与额度统计"
+  caption="官方中文界面参考（来源：farion1231/cc-switch 仓库，图示为早期 v3.x 顶部标签布局；v4.x 新版已升级为左侧边栏多应用列表 + 顶部「直连 / 路由 / 聚合」标签，核心操作逻辑完全一致）。"
+  width={1440}
+  height={964}
+  eager
+/>
+
+<StepBadge label="步骤 02" />
+
+## 三类主流 AI Agent 官方安装方法（仅限官方渠道）
+
+`CC Switch` 本身是总控台，实际干活的客户端与终端 Agent 需从各自官方渠道安装。下面清晰划分为 **三大类**，按你的日常场景按需安装即可：
+
+### 第一类：Claude Desktop（及同系 Claude Code）
+
+Anthropic 官方桌面端适合日常长文写作、截图分析与本地文件协作；**`CC Switch` 为 `Claude Desktop` 设有独立管理页**（与命令行版 `Claude Code` 分开管理）。
+
+<CopyBox
+  title="Claude 系列唯一官方入口"
+  subtitle="Windows 桌面端也可直接在 Microsoft Store 搜索 Claude 官方正版下载"
+  items={[
+    {
+      label: 'Claude Desktop 官方下载（macOS / Windows）',
+      value: 'https://claude.com/download',
+      href: 'https://claude.com/download',
+    },
+    {
+      label: 'Claude Code 官方文档（终端编程主力）',
+      value: 'https://code.claude.com/',
+      href: 'https://code.claude.com/',
+    },
+  ]}
+/>
+
+<CommandBox
+  title="Claude Desktop（macOS）与 Claude Code 官方安装命令"
+  commands={[
+    {
+      label: '① macOS 安装 Claude Desktop 桌面端',
+      command: 'brew install --cask claude',
+    },
+    {
+      label: '② macOS / Linux / WSL 安装 Claude Code（官方原生脚本）',
+      command: 'curl -fsSL https://claude.ai/install.sh | bash',
+    },
+    {
+      label: '③ Windows PowerShell 安装 Claude Code',
+      command: 'irm https://claude.ai/install.ps1 | iex',
+    },
+  ]}
+/>
+
+### 第二类：ChatGPT Desktop（及同系 Codex CLI）
+
+OpenAI 官方桌面端适合全场景对话与办公，终端版 **`Codex CLI`** 则是轻量高速的开源编程 Agent，两者**共享 ChatGPT 订阅**，也可在 `CC Switch`「账号登录」中复用 **ChatGPT（Codex）OAuth 账号**。
+
+<CopyBox
+  title="ChatGPT / Codex 系列唯一官方入口"
+  subtitle="Windows 桌面端同样可在 Microsoft Store 搜索 ChatGPT 官方正版下载"
+  items={[
+    {
+      label: 'ChatGPT 桌面版官方下载（macOS / Windows）',
+      value: 'https://chatgpt.com/download/',
+      href: 'https://chatgpt.com/download/',
+    },
+    {
+      label: 'Codex CLI 官方开源仓库（openai/codex）',
+      value: 'https://github.com/openai/codex',
+      href: 'https://github.com/openai/codex',
+    },
+  ]}
+/>
+
+<CommandBox
+  title="ChatGPT Desktop（macOS）与 Codex CLI 官方安装命令"
+  commands={[
+    {
+      label: '① macOS 安装 ChatGPT 桌面版',
+      command: 'brew install --cask chatgpt',
+    },
+    {
+      label: '② macOS / Linux 安装 Codex CLI（官方独立脚本）',
+      command: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
+    },
+    {
+      label: '③ Windows PowerShell 安装 Codex CLI',
+      command: 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"',
+    },
+  ]}
+/>
+
+### 第三类：其他主流 AI Agent（含国产 DeepSeek / WorkBuddy 与开源生态）
+
+除了以上两家海外头部桌面端，国内与开源社区同样有不少口碑极好的工具，且均已纳入 **`CC Switch v4.0`** 原生管理清单：
+
+#### 1. 国产主流代表
+
+| 工具名称 | 出品方 | 定位与特点 | 官方入口 |
+| :--- | :--- | :--- | :--- |
+| **DeepSeek（含 DeepSeek Harness）** | DeepSeek | 官方 API 性价比标杆，`DeepSeek Harness` 为插件化开源编程 Agent | [deepseek.com](https://www.deepseek.com) · [开放平台](https://platform.deepseek.com) |
+| **WorkBuddy / WorkBuddy Code** | 腾讯 | 全场景 AI 办公工作台与编程 CLI（`CC Switch` 支持国内版/国际版二选一） | [workbuddy.ai](https://www.workbuddy.ai) |
+| **其他国产原生支持** | 各大厂 | **`Kimi Code`**（月之暗面）、**`MiniMax Code`**、**`ZCode`**（智谱）、**`Qoder CLI`**、**`Step Code`**（阶跃星辰） | 在 `CC Switch` 侧栏对应条目内查看配置 |
+
+#### 2. 其他国际 / 开源主流代表
+
+| 工具名称 | 出品方 / 仓库 | 定位与亮点 | 官方入口 |
+| :--- | :--- | :--- | :--- |
+| **Gemini CLI** | Google（`google-gemini/gemini-cli`） | 开源免费额度友好，支持超长上下文与多模态任务 | [geminicli.com](https://geminicli.com/) |
+| **OpenCode** | Anomaly（`anomalyco/opencode`） | 高人气开源多模型终端 Agent，界面现代、扩展丰富 | [opencode.ai](https://opencode.ai/) |
+| **OpenClaw** | OpenClaw（`openclaw/openclaw`） | 开源个人 AI Agent 工作流平台，生态活跃 | [openclaw.ai](https://openclaw.ai/) |
+| **GitHub Copilot CLI** | GitHub（`@github/copilot`） | 无缝对接 GitHub 生态的官方终端助手，支持多平台 | [github.com/features/copilot/cli](https://github.com/features/copilot/cli) |
+
+<CommandBox
+  title="其他国际 / 开源主流 Agent 官方安装命令（按需选择）"
+  commands={[
+    {
+      label: '① Gemini CLI（Google 官方 npm 安装，需 Node.js 20+）',
+      command: 'npm install -g @google/gemini-cli',
+    },
+    {
+      label: '② OpenCode（官方脚本）',
+      command: 'curl -fsSL https://opencode.ai/v2/install | bash',
+    },
+    {
+      label: '③ OpenClaw（macOS / Linux / WSL 官方脚本）',
+      command: 'curl -fsSL https://openclaw.ai/install.sh | bash',
+    },
+    {
+      label: '④ OpenClaw（Windows PowerShell 官方脚本）',
+      command: 'powershell -c "& ([scriptblock]::Create((irm https://openclaw.ai/install.ps1)))"',
+    },
+    {
+      label: '⑤ GitHub Copilot CLI（npm 跨平台 / WinGet）',
+      command: 'npm install -g @github/copilot',
+    },
+  ]}
+/>
+
+#### 3. 附：本地离线大模型下载（Ollama / LM Studio）
+
+`CC Switch` 本身**不直接托管几 GB 的模型权重文件**，但它内置了 **「本地」供应商分类**（支持 `Ollama`、`LM Studio`、`llama.cpp`、`vLLM`）。想离线跑开源模型时，先装官方 **Ollama**（[ollama.com](https://ollama.com/)）或 **LM Studio**（[lmstudio.ai](https://lmstudio.ai/)）并拉取模型，再回到 `CC Switch` 接入（API Key 填任意占位值即可）：
+
+<CommandBox
+  title="示例：使用官方 Ollama 下载并查看本地模型"
+  commands={[
+    {
+      label: '拉取一个轻量开源编码 / 对话模型（按本机硬件自行替换型号）',
+      command: 'ollama pull qwen3:8b',
+    },
+    {
+      label: '查看本机已下载的模型列表',
+      command: 'ollama list',
+    },
+  ]}
+/>
+
+<Callout type="info" title="海外官方资源下载提示">
+  Claude、ChatGPT、Gemini、OpenCode、OpenClaw 等国外官方下载页与安装脚本均托管在海外节点。如遇登录失败或终端拉取超时，请先确认你的网络代理已正常分流（命令行工具需配置终端代理或开启 TUN 模式）。
+</Callout>
+
+<StepBadge label="步骤 03" />
+
+## 怎么配置模型供应商 & 怎么随时更换模型
+
+工具装好后，**所有 API 密钥、端点地址和模型更换**都可以统一收口在 `CC Switch` 内完成，不再到处翻隐藏配置文件。
+
+### 一、首次配置模型供应商（5 大分类 + 4 步实操）
+
+打开 `CC Switch`，左侧栏选中目标工具后点击 **「添加供应商」**，可见内置 5 大分类：
+
+| 供应商分类 | 包含内容 | 适用场景 |
+| :--- | :--- | :--- |
+| **账号登录** | Claude 官方、ChatGPT（Codex）、GitHub Copilot、xAI、Google 官方 | 已有官方订阅，免填 API Key 直接登录授权 |
+| **模型厂商** | 官方开放平台与编程套餐（DeepSeek、Kimi、智谱、MiniMax、千问等） | 同厂商国内站/海外站/套餐自动归组，下拉切换 |
+| **第三方平台** | 多模型聚合平台或官方转售网关（如 OpenRouter 等） | 一个 Key 调通多家模型，方便横向比价与兜底 |
+| **云服务商** | AWS Bedrock 等企业云托管平台 | 团队或企业已有云账单额度 |
+| **本地模型** | Ollama、LM Studio、llama.cpp、vLLM | 本机离线推理，API Key 填占位值即可 |
+
+<Figure
+  src="/images/ai-agent-cc-switch/02-cc-switch-add-provider.webp"
+  alt="CC Switch 添加供应商窗口官方中文截图，展示预设供应商按钮、供应商名称与官网链接填写项"
+  caption="官方中文界面参考（来源：farion1231/cc-switch 仓库，图示为 v3.x 添加表单；v4.x 新版拆分为「选预设（带搜索与 5 大分类）→ 填写表单」两步流程，预设通常已自动填好端点地址，只需填入你的 API Key）。"
+  width={1440}
+  height={934}
+/>
+
+**标准 4 步添加流程**：
+1. **选应用**：左侧栏点击要配置的工具（如 `Claude Code`、`Claude Desktop`、`Codex` 或 `DeepSeek Harness`）；
+2. **选预设或自定义**：点 **「添加供应商」**，顶部搜索框直接搜厂商名（如 `deepseek`、`kimi`、`openrouter`）；找不到时选 **「自定义配置」**；
+3. **填凭证**：填入 **`API Key`**（自定义配置时同时填好 `Base URL` 与默认模型名），点击 **「添加」**；
+4. **启用生效**：回到列表点该卡片的 **「启用」**，`CC Switch` 会自动把配置写入对应底层文件。
+
+### 二、怎么随时更换供应商与切换模型？（三种生效机制）
+
+不同工具底层机制不同，`CC Switch` 用 **三种清晰的模式** 帮你无缝更换模型：
+
+1. **切换模式（`Claude Code` / `Claude Desktop` / `Codex` / `Gemini CLI`）**：同一时间只启用一张供应商卡片，点击另一张卡片的 **「启用」**（或在系统托盘快捷菜单直接点选），即可一键换掉底层配置与默认模型；
+2. **共存模式（`DeepSeek Harness` / `WorkBuddy` / `OpenCode` / `OpenClaw` / `Kimi Code` 等）**：你添加的多个供应商会**同时写入**工具配置中，打开工具后直接在工具自己的模型下拉列表里按需点选；
+3. **聚合模式（`Claude Code` / `Codex` / `Claude Desktop` 专属）**：切到顶部 **「聚合」** 标签并开启后，多家供应商的模型会**汇总到同一个模型列表**（如 `/model` 下带 `ccs-` 前缀），对话中途不用重启就能跨厂切换模型。
+
+**省事技巧（Claude Desktop）**：第一次打开侧栏里的 `Claude Desktop`（图标右下角带小角标，若隐藏可在「应用 → 在侧栏显示哪些应用」开启）时，直接点击 **「将 Claude Code 中已有的供应商导入」**，不用重复填写 Key 和地址！
+
+<Callout type="warning" title="高频踩坑：换了供应商或模型不生效 / 一直报 401？">
+  <p><strong>1. 必须重启对应工具：</strong>命令行工具需<strong>关掉旧终端重开</strong>；<code>Claude Desktop</code> 只在启动时读一次配置，切换供应商或进出路由后必须<strong>彻底退出（<code>Cmd+Q</code> / 托盘退出）再重开</strong>。</p>
+  <p><strong>2. 清理环境变量冲突：</strong>如果你以前在 <code>&#126;/.zshrc</code>、<code>&#126;/.bashrc</code> 或 Windows 系统环境变量里手动写死过 <code>ANTHROPIC_BASE_URL</code>、<code>ANTHROPIC_AUTH_TOKEN</code> 或 <code>OPENAI_API_KEY</code>，会直接覆盖 CC Switch 配置！按软件内冲突提示清理即可。</p>
+  <p><strong>3. 桌面端同步边界：</strong><code>Claude Desktop</code> 第三方（3P）配置模式不走 CC Switch 的 MCP / Skills 统一同步。</p>
+</Callout>
+
+<StepBadge label="步骤 04" tone="emerald" />
+
+## 大模型常见 API 协议格式 & 格式之间如何自动转换
+
+很多新手卡在 **「Key 和地址全对，一发消息就报 404 / 405」**——根本原因就是**工具发出的协议格式**和**上游模型服务返回/接收的协议格式**对不上。先看一张极简全景图：
+
+<Figure
+  src="/images/ai-agent-cc-switch/03-api-protocols-routing.webp"
+  alt="CC Switch 连接模式与四大 API 协议互通架构图，对比直连模式与本地路由模式及 Anthropic Messages、OpenAI Chat Completions、OpenAI Responses API、Gemini Native 四种协议"
+  caption="协议互通总览：上游与工具协议一致直接选「直连」；一旦跨协议，只需在高级选项里选对上游格式并开启「本地路由」（默认 127.0.0.1:15721），CC Switch 就会自动双向转换。"
+  width={1280}
+  height={680}
+/>
+
+### 一、四大常见大模型 API 返回 / 请求协议格式对照
+
+| 协议格式 | 典型接口路径 | 常见适用厂商 / 工具 | 特点定位 |
+| :--- | :--- | :--- | :--- |
+| **`Anthropic Messages`** | `/v1/messages` | Anthropic 官方、原生兼容 Claude 的编程套餐 | **Claude Code / Desktop 原生格式**，协议一致可直连 |
+| **`OpenAI Chat Completions`** | `/v1/chat/completions` | **生态最通用**：DeepSeek、Kimi、智谱、OpenRouter、Ollama 及多数中转站 | 覆盖面最广，但接入非 Chat 原生工具时**需转换** |
+| **`OpenAI Responses API`** | `/v1/responses` | OpenAI 新一代有状态 Agent 接口（**Codex CLI** 主力） | 原生支持复杂推理与多步工具调用状态 |
+| **`Gemini Native`** | `:generateContent` | Google Gemini CLI / AI Studio 原生接口 | 原生支持多模态与超长上下文 |
+
+### 二、不同协议格式之间怎么转换？（3 个高频场景速查）
+
+**注意**：在 `CC Switch` 应用页顶部点击「直连 / 路由 / 聚合」标签**只是切换查看视图**，必须点击标签下方的 **「开始路由」** 按钮（默认监听 `127.0.0.1:15721`）才会真正启动格式转换网关（同时获得 Token 用量统计与主备自动故障转移）：
+
+| 你的实际需求（跨协议组合） | 上游真实协议 | 在 CC Switch 中的正确设置 |
+| :--- | :--- | :--- |
+| **Claude Code 调 DeepSeek / Kimi / Ollama** | `OpenAI Chat Completions` | 高级选项 → 上游格式选 **`OpenAI Chat Completions`** → 切到 **「路由」** 点 **「开始路由」** |
+| **Claude Desktop 调非 Claude 模型（或旧式 Claude ID）** | 任意非四档角色 ID 模型 | 切到 **「路由 / 聚合」** 开启 **模型映射模式**（自动映射为 Sonnet / Opus / Haiku 角色 ID）；只有原生 `Anthropic Messages` 且为四档角色 ID（`claude-sonnet-*` 等）才可直连 |
+| **Codex CLI 调仅支持旧版接口的中转站** | `OpenAI Chat Completions` | 高级选项 → 上游格式选 **`OpenAI Chat Completions`** → 切到 **「路由」** 点 **「开始路由」** |
+| **任意工具调原生匹配官方接口** | 与客户端原生一致 | 直接保持 **「直连模式」**，零转换损耗 |
+
+<Callout type="danger" title="跨协议转换与 WSL2 两个最容易踩的坑">
+  <p><strong>1. 卡片标着「需要路由」却没点「开始路由」：</strong>选对了上游协议格式但仍停留在「直连」模式时，请求会直接发向错误路径并返回 <code>404</code> / <code>405</code>。切回应用页「路由」标签点「开始路由」即可秒解。</p>
+  <p><strong>2. WSL2 访问宿主机本地路由失败：</strong>默认 NAT 模式下的 WSL2 访问不到 Windows 的 <code>127.0.0.1:15721</code>。前往「设置 → 本地路由 → 服务」将监听地址改为 <code>0.0.0.0</code>，在「连接地址」填入 WSL 可达的宿主机 IP 并放行防火墙端口（或将 WSL2 设为 mirrored 镜像网络）。</p>
+</Callout>
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+<FaqGrid items={frontmatter.faq} />
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **CC Switch 唯一官方网站**：[ccswitch.io](https://ccswitch.io)
+- **CC Switch 官方开源仓库与 Releases**：[github.com/farion1231/cc-switch/releases](https://github.com/farion1231/cc-switch/releases)
+- **CC Switch 官方中文用户手册**：[github.com/farion1231/cc-switch/tree/main/docs/user-manual/zh](https://github.com/farion1231/cc-switch/tree/main/docs/user-manual/zh)
+- **Claude Desktop 官方下载（Anthropic）**：[claude.com/download](https://claude.com/download)
+- **Claude Code 官方文档（Anthropic）**：[code.claude.com](https://code.claude.com/)
+- **ChatGPT 桌面版官方下载（OpenAI）**：[chatgpt.com/download](https://chatgpt.com/download/)
+- **Codex CLI 官方开源仓库（OpenAI）**：[github.com/openai/codex](https://github.com/openai/codex)
+- **DeepSeek 官网与开放平台**：[deepseek.com](https://www.deepseek.com) · [platform.deepseek.com](https://platform.deepseek.com)
+- **WorkBuddy 官方入口（腾讯）**：[workbuddy.ai](https://www.workbuddy.ai)
+- **Gemini CLI 官网与开源仓库（Google）**：[geminicli.com](https://geminicli.com/) · [github.com/google-gemini/gemini-cli](https://github.com/google-gemini/gemini-cli)
+- **OpenCode 官网与开源仓库**：[opencode.ai](https://opencode.ai/) · [github.com/anomalyco/opencode](https://github.com/anomalyco/opencode)
+- **OpenClaw 官网与开源仓库**：[openclaw.ai](https://openclaw.ai/) · [github.com/openclaw/openclaw](https://github.com/openclaw/openclaw)
+- **GitHub Copilot CLI 官方页面**：[github.com/features/copilot/cli](https://github.com/features/copilot/cli)
+- **Ollama 官网（本地模型下载）**：[ollama.com](https://ollama.com/)
+- **LM Studio 官网（图形化本地模型）**：[lmstudio.ai](https://lmstudio.ai/)
