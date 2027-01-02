@@ -8,16 +8,31 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "deploy:cf": "astro build && npx wrangler pages deploy dist --project-name btth-blog"
+    "deploy:cf": "pnpm validate && npx wrangler pages deploy dist --project-name btth-blog",
+    "validate": "node scripts/validate.mjs && pnpm check && pnpm build && node scripts/validate.mjs --dist",
+    "test:browser": "playwright test",
+    "check:links": "node scripts/check-links.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.2.5",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource/noto-sans-sc": "5.2.9",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.1.4",
     "astro": "^5.7.10",
-    "tailwindcss": "^4.1.4"
+    "sharp": "0.34.5",
+    "tailwindcss": "^4.1.4",
+    "wawoff2": "^2.0.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.4",
-    "typescript": "^5.8.3"
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "parse5": "8.1.1",
+    "typescript": "^5.8.3",
+    "yaml": "2.9.1"
   }
 }

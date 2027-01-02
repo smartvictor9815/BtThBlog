@@ -1,4 +1,5 @@
 ---
+import sharp from 'sharp';
 import { withBase } from '../utils/url';
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 }
 
 const { src, alt, caption, eager = false } = Astro.props;
+const size = src.startsWith('http') ? undefined : await sharp('public/' + src.split('?')[0].replace(/^\//, '')).metadata();
 const resolvedSrc = src.startsWith('http') ? src : withBase(src);
 ---
 
@@ -26,6 +28,8 @@ const resolvedSrc = src.startsWith('http') ? src : withBase(src);
     <img
       src={resolvedSrc}
       alt={alt}
+      width={size?.width}
+      height={size?.height}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       class="w-full h-auto block transition-transform duration-300 ease-out group-hover:scale-[1.012]"

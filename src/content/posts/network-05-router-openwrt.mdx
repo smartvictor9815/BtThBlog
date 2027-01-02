@@ -1,0 +1,278 @@
+---
+title: 'OpenWrt 软路由配置指南：PassWall 安装、订阅分流与 DNS / IPv6 排错全流程'
+subtitle: '全家设备免装客户端无感接入：主力推荐原生免转换的 PassWall，全程图文拆解主/旁路由拓扑、节点订阅、基本设置与 ChinaDNS-NG 分流、规则管理及高频排错'
+description: '专注 OpenWrt 开源主力插件 PassWall：详尽图文演示主路由与旁路由网络准备、PassWall 安装与组件核对、原生添加托管订阅或自建 VLESS Reality 节点、基本设置与防污染 DNS、规则管理自动更新及 NTP 校时/IPv6 排错，文末附 OpenClash、PassWall 2、HomeProxy、Nikki 等可选插件官方入口。'
+publicTitle: 'OpenWrt 软路由配置指南 · 第 04 篇（受保护）'
+publicDescription: '本文档采用 AES-256-GCM 本地加密，仅限受邀读者凭访问口令在浏览器端解密阅读。'
+protected: true
+series: 'network-guide'
+seriesOrder: 4
+pubDate: 2027-01-02
+updatedDate: 2027-01-02
+readingTime: '约 10 分钟'
+estimatedDuration: '约 10–15 分钟'
+appliesTo: 'OpenWrt / ImmortalWrt / iStoreOS（主路由 / 旁路由）'
+difficulty: '进阶实战'
+tags: ['OpenWrt', '软路由', 'PassWall', '透明代理', 'ChinaDNS-NG']
+faq:
+  - q: Q1. 旁路由模式下局域网设备把网关指向 OpenWrt 后直接断网？
+    reason: 旁路由未开启防火墙 IP 动态伪装（MASQUERADE），或主/旁路由同时开了 DHCP 导致地址分配冲突。
+    solution: 在 OpenWrt「网络 → 防火墙」确保 LAN 区域勾选 IP 动态伪装，仅保留一台设备开 DHCP（通常是主路由或旁路由二选一）。
+    accent: rose
+    target: 步骤 01
+  - q: Q2. 节点订阅添加后拉不出节点，或家庭多设备同时上网频繁断开？
+    reason: 订阅链接含有多余空格或选用了受并发设备数限制的套餐（如 5 设备上限），多台设备挂在软路由后触发超限。
+    solution: 核对节点订阅 URL 完整无误并点手动订阅；软路由全屋共用首选第 02 篇不限设备数的 LA 1000 或第 03 篇自建独立 VPS。
+    accent: amber
+    target: 步骤 02
+  - q: Q3. 节点状态显示运行中，但打开海外网页还是报错或国内网站变慢？
+    reason: DNS 分流模式未设为 Dnsmasq + ChinaDNS-NG，或代理模式误选了「全局代理」导致国内流量绕远路。
+    solution: 对照步骤 03 核对「DNS」选 Dnsmasq + ChinaDNS-NG 并勾选 DNS 重定向与过滤代理域名 IPv6，「模式」设为中国列表以外并点清空 NFTSET 重试。
+    accent: sky
+    target: 步骤 03
+  - q: Q4. 软路由断电重启后所有节点全部失联，或网页卡顿很久才打开？
+    reason: 无内置电池的软路由重启后系统时钟未同步（误差超过 90 秒会导致 VMess/TLS 握手失败），或运营商 IPv6 DNS 抢答污染。
+    solution: 按步骤 05 SSH 执行 date 与 ntpd 强制校时，并在 OpenWrt LAN 口 DHCP 设置中关闭 IPv6 路由通告与 DHCPv6。
+    accent: emerald
+    target: 步骤 05
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import CommandBox from '../../components/CommandBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+import Figure from '../../components/Figure.astro';
+
+在 **OpenWrt / ImmortalWrt / iStoreOS 软路由**上部署透明代理，家里的电脑、手机、Apple TV 甚至无法安装客户端的硬件开发板都能无感按规则分流上网。如果追求**原生免格式转换、占用低、配置直观且兼容 VLESS Reality**，本篇主力只推荐：**`PassWall`**。下面配齐 **5 张真实 `PassWall` LuCI 界面截图**，从主/旁路由准备、组件核对、订阅导入、`ChinaDNS-NG` 防污染 DNS、规则自动更新讲到 SSH 排错；文末也附上 `OpenClash`、`PassWall 2`、`HomeProxy`、`Nikki` 等备选插件官方入口。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '为什么主力只推 PassWall',
+      lines: [
+        '原生解析 JMS Base64 与 vless://',
+        '无需任何第三方在线格式转换',
+        '内存与 CPU 占用比同类更轻量',
+      ],
+    },
+    {
+      num: '02',
+      title: '固件与版本支持',
+      lines: [
+        '最新 PassWall v27.1.1-1',
+        '支持 Xray / sing-box 双内核切换',
+        '内置 ChinaDNS-NG 防污染分流',
+      ],
+    },
+    {
+      num: '03',
+      title: '多设备套餐提醒',
+      lines: [
+        '全屋设备共用建议选不限设备套餐',
+        '如第 02 篇 LA 1000（1 TB/月）',
+        '或第 03 篇自建独立 VPS 节点',
+      ],
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 01" tone="indigo" />
+
+## 网络拓扑准备与 `PassWall` 插件安装
+
+### 一、主路由 vs 旁路由关键检查
+
+| 拓扑模式 | 接法与特点 | 必检设置（避免断网） |
+| :--- | :--- | :--- |
+| **主路由模式（最稳）** | OpenWrt 直接 PPPoE 拨号并分配 DHCP，全家开机即接入 | 确认光猫桥接，默认防火墙已启用 WAN 伪装 |
+| **旁路由（单臂路由）** | 保留原主路由，OpenWrt LAN 设同网段空闲 IP 并指向主路由网关 | 在 **`网络 → 防火墙`** 为 LAN 区域勾选 **IP 动态伪装（MASQUERADE）**，关闭多余 DHCP 避免冲突 |
+
+**套餐提醒**：若全家多台手机、电脑同时挂在软路由后，建议优先使用第 02 篇（<PostLink slug="network-01-vps-service-selection" />）中不限设备数的 **`LA 1000`** 套餐，或第 03 篇（<PostLink slug="network-02-self-hosted-vps" />）的自建 VPS 节点。
+
+### 二、安装 `PassWall` 并核对核心组件
+
+<CopyBox
+  title="PassWall 官方开源发布页（GitHub Releases）"
+  subtitle="支持从官方发布页下载对应 CPU 架构的 .ipk / .apk 安装包，或使用已集成固件 / iStoreOS 应用商店安装"
+  items={[
+    {
+      label: 'OpenWrt PassWall 官方 Releases 发布页',
+      value: 'https://github.com/Openwrt-Passwall/openwrt-passwall/releases',
+      href: 'https://github.com/Openwrt-Passwall/openwrt-passwall/releases',
+    },
+  ]}
+/>
+
+1. 常见安装方式有三类：
+   - **集成固件（新手最省心）**：刷入已预装 `PassWall` 的 ImmortalWrt / OpenWrt 固件；
+   - **iStoreOS 应用商店**：在软路由商店直接安装对应插件及依赖；
+   - **手动装包**：按路由器 CPU 架构（`x86_64` / `aarch64`）从上方 Releases 下载 `luci-app-passwall` 及对应依赖包（OpenWrt 24.10 及更早版本为 `.ipk`，OpenWrt 25+ 为 `.apk`）上传安装。
+2. 安装完成后登录后台，打开 **`服务 → PassWall → 组件更新（App Update）`**，确认 `Passwall`、`Geoview`、`ChinaDNS-NG` 与 **`Xray`** 组件均已正常显示版本号并处于可用状态。
+
+<Figure
+  src="/images/net-guide/p05-01.webp"
+  alt="OpenWrt PassWall 后台顶栏导航与组件更新页面截图，展示 Passwall、Geoview、ChinaDNS-NG 与 Xray 版本检查按钮"
+  caption="实拍界面参考（来源：Openwrt-Passwall GitHub 仓库 Issue）：顶栏涵盖「基本设置、节点列表、节点订阅、组件更新、规则管理、访问控制」全部入口，首次使用建议先在组件更新页核对 Xray 与规则工具版本（中英混显属语言包差异）。"
+  width={1906}
+  height={574}
+  eager
+/>
+
+<StepBadge label="步骤 02" />
+
+## 导入订阅链接或自建节点（节点订阅 / 节点列表）
+
+### 方式 A：批量导入托管订阅（推荐 · 适配第 02 篇 JMS 订阅）
+
+1. 在 `PassWall` 顶部标签切到 **`节点订阅（Node Subscribe）`**，拉到页面下方点击 **`添加`**；
+2. 关键字段填写：
+   - **订阅备注**：例如 `JMS`；
+   - **订阅网址**：直接粘贴第 02 篇（<PostLink slug="network-01-vps-service-selection" />）获取的 `Subscription URL`；
+   - **自动更新订阅**：按需勾选并设为每天凌晨 `4:00` 自动拉取（服务商更换 IP 时全家自动无缝更新）；
+3. 点击底部 **`保存并应用`** 后，再点该行右侧的 **`手动订阅`** 即可拉取全部节点。
+
+### 方式 B：导入单个自建节点（适配第 03 篇 VLESS Reality 节点）
+
+切到 **`节点列表（Node List）`**，点击 **`通过链接添加节点`**，粘贴第 03 篇（<PostLink slug="network-02-self-hosted-vps" />）从 `3x-ui` 复制的 `vless://` 链接并保存，随后点节点行上的「测试」按钮核对延迟是否正常。
+
+<Callout type="danger" title="防盗流量安全铁律：严禁把订阅丢进公共在线转换网站">
+  <code>PassWall</code> 的最大优势就是<strong>原生直接解析 JMS Base64 订阅与 VLESS Reality</strong>，无需任何中间转换环节。严禁把 <code>getsub.php</code> 粘贴进陌生在线订阅转换后端，防止后台明文记录导致流量盗刷。
+</Callout>
+
+<StepBadge label="步骤 03" />
+
+## 基本设置、DNS 防污染与分流模式配置
+
+切回 **`基本设置`**，依次核对 **`主要`、`DNS`、`模式`** 三个子标签页，这是决定「能不能稳、会不会慢」的核心：
+
+### 1. `主要` 标签页（开启主开关与选定主节点）
+
+1. 勾选 **`主开关`**；
+2. **`TCP 节点` / `代理节点`** 选择你测速最稳的节点（如 `s3` / `s4` 或自建节点），`UDP 节点` 可选「与 TCP 相同」；
+3. 若需要给局域网其他设备提供手动 Socks 端口，记下此处配置的 **`节点 Socks 监听端口`**（如示例图中的 `1070`，不需要外部访问可勾选仅本机监听）；
+4. 完成后点击页面最底部的 **`保存并应用`**。
+
+<Figure
+  src="/images/net-guide/p05-02.webp"
+  alt="PassWall 基本设置 主要标签页截图，显示主开关勾选、代理节点下拉框与节点 Socks 监听端口 1070"
+  caption="实拍界面参考（来源：Openwrt-Passwall GitHub 仓库 Issue）：勾选主开关、选好可用节点即可启用透明代理（部分版本显示为「TCP 节点 / UDP 节点」，语义相同）。"
+  width={787}
+  height={304}
+/>
+
+### 2. `DNS` 标签页（强烈建议开启 `ChinaDNS-NG` 防污染）
+
+- **`DNS 分流`**：选择 **`Dnsmasq + ChinaDNS-NG`**（国内外域名自动走对应 DNS，既防止海外域名被污染又保证国内 CDN 就近解析）；
+- **`过滤代理域名 IPv6`**：建议 **勾选**（防止运营商 IPv6 地址绕过代理导致网页卡住）；
+- **`过滤模式`**：选 **`通过 TCP 请求 DNS`**；
+- **`远程 DNS`**：如 `1.1.1.1 (CloudFlare)` 或 `8.8.8.8`；
+- **`DNS 重定向`**：务必 **勾选**（强制局域网所有设备走软路由防污染 DNS）；
+- 如果调整规则后始终没生效，直接点击页面底部的 **`清空 NFTSET`** 红色按钮刷新缓存。
+
+<Figure
+  src="/images/net-guide/p05-03.webp"
+  alt="PassWall DNS 设置页面截图，展示 Dnsmasq + ChinaDNS-NG、过滤代理域名 IPv6、远程 DNS 1.1.1.1、DNS 重定向与清空 NFTSET 按钮"
+  caption="实拍界面参考（来源：Openwrt-Passwall GitHub 仓库 Issue）：对照勾选「Dnsmasq + ChinaDNS-NG」「过滤代理域名 IPv6」和「DNS 重定向」，可一次性解决绝大多数 DNS 污染与规则不生效问题。"
+  width={1236}
+  height={1330}
+/>
+
+### 3. `模式` 标签页（日常首选「中国列表以外」）
+
+- 一键点击 **`切换模式`** 栏中的 **`中国列表以外`**（大陆白名单模式）：国内网站与微信/视频直连跑满宽带，海外服务自动走代理；
+- 勾选 **`使用直连列表`、`使用代理列表`、`使用屏蔽列表`、`使用 GFW 列表`**；
+- 确保勾选底部 **`客户端代理`**（局域网设备开启透明代理）；若路由器自身也需要更新软件源或拉取规则，也可勾选 **`路由器本机代理`**；
+- 最后点击 **`保存并应用`**。
+
+<Figure
+  src="/images/net-guide/p05-04.webp"
+  alt="PassWall 模式标签页截图，显示直连/代理/屏蔽/GFW 列表勾选、中国列表以外切换按钮、路由器本机代理与客户端代理选项"
+  caption="实拍界面参考（来源：Openwrt-Passwall GitHub 仓库 Issue）：日常点击「中国列表以外」快捷预设即可，底部红字也提醒了如需不同设备走不同节点，可到「访问控制」单独指定。"
+  width={1460}
+  height={1236}
+/>
+
+<StepBadge label="步骤 04" />
+
+## 规则管理自动更新与按设备访问控制
+
+### 一、开启 `规则管理` 定时更新
+
+切到顶部 **`规则管理（Rule Manage）`** 标签页：
+- `GeoIP 更新 URL` 与 `Geosite 更新 URL` 默认保持 **`Loyalsoldier/geoip`** 与 **`Loyalsoldier/geosite`** 即可；
+- 勾选 **`从 Geo 文件生成规则`** 与 **`开启自动更新规则`**，更新时间选 **`每天 4:00`**；
+- 下方选项全选（`gfwlist` / `chnroute` / `chnroute6` / `chnlist` / `geoip` / `geosite`），首次配置完点一次 **`手动更新`**，保证分流库为最新状态。
+
+<Figure
+  src="/images/net-guide/p05-05.webp"
+  alt="PassWall 规则管理页面截图，显示 Loyalsoldier GeoIP/Geosite 来源、自动更新模式每天 4:00 及 gfwlist/chnroute/geoip/geosite 全选项"
+  caption="实拍界面参考（来源：Openwrt-Passwall GitHub 仓库 Issue）：开启每天凌晨 4:00 自动更新 gfwlist / chnroute / geoip / geosite，让国内直连与海外分流规则长期保持精准。"
+  width={1035}
+  height={1231}
+/>
+
+### 二、精细分流：`规则列表` 与 `访问控制`
+
+- **`规则列表`**：遇到个别新上线的 AI 或开发域名误判走直连，可直接填入「代理域名列表」强制走节点；
+- **`访问控制`**：如果你希望家里某台开发电脑固定走美国纯净节点、NAS 或机顶盒完全直连不经过代理，在 **`访问控制`** 按设备 IP / MAC 添加一条独立规则即可，互不干扰。
+
+<StepBadge label="步骤 05" tone="emerald" />
+
+## 高频翻车排查（NTP 校时 / IPv6 抢答 / 旁路由断网）
+
+<Callout type="warning" title="OpenWrt 两大高频暗坑（90% 莫名断网都源于此）">
+  <p><strong>1. 系统时间误差超过 90 秒：</strong>大多数无内置电池的软路由断电重启后时间会回到出厂年份，若 NTP 尚未完成同步，VMess 与 TLS 协议会因时间戳校验失败而全部断连。</p>
+  <p><strong>2. 运营商 IPv6 DNS 抢答：</strong>局域网设备拿到运营商下发的 IPv6 DNS 后，会绕过软路由拿到污染结果导致网页打不开或极慢。最快解法是在 OpenWrt 的 <code>网络 → 接口 → LAN → DHCP 服务器 → IPv6 设置</code> 中暂时禁用路由通告（RA）与 DHCPv6 服务，或在步骤 03 中开启「过滤代理域名 IPv6」。</p>
+</Callout>
+
+<CommandBox
+  title="OpenWrt SSH 终端排查系统时钟与插件进程命令"
+  commands={[
+    {
+      label: '① 查看软路由当前系统时间是否与本地标准时间一致',
+      command: 'date',
+    },
+    {
+      label: '② 使用阿里云 NTP 服务器立即强制校准软路由系统时钟',
+      command: 'ntpd -n -q -p ntp.aliyun.com',
+    },
+    {
+      label: '③ 快速检查 PassWall 后端核心与 DNS 进程是否正常存活',
+      command: 'ps | grep -E "xray|sing-box|chinadns" | grep -v grep',
+    },
+  ]}
+/>
+
+<StepBadge label="备选方案" />
+
+## 其他可选 OpenWrt 代理插件（按需拓展）
+
+如果未来想体验 Clash 策略组面板、纯 `sing-box` 架构或更极简的 LuCI 界面，也可以参考以下官方开源主流插件：
+
+| 插件名称 | 核心特点与适用场景 | 收费模式 | 官方链接 |
+| :--- | :--- | :--- | :--- |
+| **OpenClash** | 内置 Mihomo 内核 + Fake-IP + MetaCubeXD 面板，适合习惯 YAML 精细策略组的用户 | 开源免费 | [github.com/vernesong/OpenClash](https://github.com/vernesong/OpenClash) |
+| **PassWall 2** | 同团队基于 Xray / sing-box 全规则路由的新一代分支，规则能力更强 | 开源免费 | [github.com/Openwrt-Passwall/openwrt-passwall2](https://github.com/Openwrt-Passwall/openwrt-passwall2) |
+| **HomeProxy** | ImmortalWrt 官方团队维护的纯 `sing-box` 极简透明代理插件 | 开源免费 | [github.com/immortalwrt/homeproxy](https://github.com/immortalwrt/homeproxy) |
+| **Nikki** | 新生代纯 Mihomo 内核透明代理插件（原 MihomoTProxy），轻量现代 | 开源免费 | [github.com/nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) |
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+<FaqGrid items={frontmatter.faq} />
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **OpenWrt PassWall 官方开源仓库（本篇主力推荐）**：[github.com/Openwrt-Passwall/openwrt-passwall](https://github.com/Openwrt-Passwall/openwrt-passwall)
+- **OpenWrt 开源路由器系统官网**：[openwrt.org](https://openwrt.org/)
+- **OpenClash 官方仓库（备选）**：[github.com/vernesong/OpenClash](https://github.com/vernesong/OpenClash)
+- **PassWall 2 官方仓库（备选）**：[github.com/Openwrt-Passwall/openwrt-passwall2](https://github.com/Openwrt-Passwall/openwrt-passwall2)
+- **HomeProxy 官方仓库（备选）**：[github.com/immortalwrt/homeproxy](https://github.com/immortalwrt/homeproxy)
+- **Nikki 官方仓库（备选）**：[github.com/nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)

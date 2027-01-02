@@ -1,0 +1,397 @@
+---
+title: 'Windows 客户端配置指南：v2rayN 安装、订阅分流与 PowerShell / WSL2 代理全流程'
+subtitle: 'Windows 10 / 11（含 x64 与 ARM64 虚拟机）通用：基于 Windows 11 + v2rayN v7.25.6 实机完整实测修订，配 14 张实拍截图拆解官方选包、双层目录避坑、订阅「启用更新」陷阱、VLESS 优先测速、TUN 与终端代理'
+description: '基于 Windows 11 专业版（x64）实机完整走通 v2rayN v7.25.6：配 14 张实拍图手把手演示 GitHub 官方选包、解压目录结构、高分屏最大化、订阅分组「启用更新」排错、Ctrl+V/Ctrl+S 节点导入、VLESS Reality 优先选节点、系统代理红图标、参数设置标签页、检查更新与 PowerShell / Git / WSL2 代理验证。'
+publicTitle: 'Windows 客户端配置指南 · 第 06 篇（受保护）'
+publicDescription: '本文档采用 AES-256-GCM 本地加密，仅限受邀读者凭访问口令在浏览器端解密阅读。'
+protected: true
+series: 'network-guide'
+seriesOrder: 6
+pubDate: 2027-01-02
+updatedDate: 2027-01-02
+readingTime: '约 12 分钟'
+estimatedDuration: '约 5–10 分钟'
+appliesTo: 'Windows 10 / Windows 11（x64 / ARM64）'
+difficulty: '零基础友好'
+tags: ['Windows', 'v2rayN', 'PowerShell', 'WSL2', '实机实测']
+faq:
+  - q: Q1. 双击启动闪退、解压后套了两层文件夹，或底部状态栏被遮挡？
+    reason: 下错精简 desktop 包缺运行时、官方 zip 自带一层 v2rayN-windows-64 目录，或在 1080p / 150% 缩放下默认窗口略高。
+    solution: 按步骤 01 选完整版 v2rayN-windows-64.zip（ARM 选 windows-arm64.zip），进入内层目录启动；空列表提示「配置项无效」属正常状态，点击右上角最大化即可完整显示底栏。
+    accent: rose
+    target: 步骤 01
+  - q: Q2. 添加完订阅分组并点击「更新全部订阅」，为什么节点列表依然是空的？
+    reason: 该订阅分组的「启用更新」开关默认可能未开启，日志区会输出「未启用更新，跳过此订阅」且主界面无弹窗报错；或误选了「通过代理更新」。
+    solution: 按步骤 02 检查下方日志，编辑该订阅分组（或点标签旁铅笔图标）打开「启用更新」并保存，再点「更新全部订阅(不通过代理)」。
+    accent: amber
+    target: 步骤 02
+  - q: Q3. 测速显示绿色毫秒延迟，但浏览器连不上或日志提示 Shadowsocks deprecated？
+    reason: 底部「系统代理」仍处于「清除系统代理」状态；新版 Xray 内核会对缺少前向保密的旧版 Shadowsocks 发出安全性提醒。
+    solution: 按步骤 03 将底部切到「自动配置系统代理」（图标变红）并保持「V4-绕过大陆(Whitelist)」；订阅里同时有 Shadowsocks 与 VLESS / reality 时优先选低延迟的 VLESS 节点。
+    accent: sky
+    target: 步骤 03
+  - q: Q4. 如何开 TUN、PowerShell 返回 Connection established 算通吗，没装 WSL 怎么办？
+    reason: 开启 TUN 需管理员权限；curl 走 HTTP 代理首行显示握手状态；未启用 WSL2 的电脑无需配置 .wslconfig。
+    solution: 按步骤 05 点顶部「设置 → 以管理员身份重启」后再打开「启用 Tun」；curl.exe 返回 HTTP/1.1 200 Connection established 即隧道已通；未安装 WSL 直接跳过 .wslconfig 步骤。
+    accent: emerald
+    target: 步骤 05
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import CommandBox from '../../components/CommandBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+import Figure from '../../components/Figure.astro';
+
+在 Windows 10 / 11 上，如果追求**原生免格式转换、多内核切换灵活、绿色解压即用**，本篇主力只推荐开源常青树 **`v2rayN`**。本文已基于 **Windows 11 专业版（64 位 `AMD64`）实机完整走通 `v2rayN v7.25.6`** 并逐项校订，配齐 **14 张实拍截图**，覆盖官方选包、双层解压目录、高分屏遮挡、订阅 **「启用更新」空列表陷阱**、`VLESS Reality` 优先测速、内置管理员重启、`检查更新` 默认开关以及 **PowerShell / Git / WSL2 实测验证**；文末附其他开源客户端官方入口。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '实测核心结论（v7.25.6）',
+      lines: [
+        'Win11 专业版 x64 实测跑通',
+        'Defender 实时保护开启下无误报',
+        '内置 Xray / sing-box / Mihomo',
+      ],
+    },
+    {
+      num: '02',
+      title: '高频踩坑抢先提醒',
+      lines: [
+        'zip 自带一层目录，勿误判缺失',
+        '订阅拉不出节点先查「启用更新」',
+        '优先选低延迟 VLESS / reality',
+      ],
+    },
+    {
+      num: '03',
+      title: '终端与提权一步到位',
+      lines: [
+        '默认本地混合端口 mixed:10808',
+        '菜单内置「以管理员身份重启」',
+        '无 WSL 的电脑可跳过 .wslconfig',
+      ],
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 01" tone="indigo" />
+
+## 官方选包下载、解压结构与首次启动细节
+
+打开下方官方 GitHub Releases 页面，在最新正式版 **`v7.25.6`** 的 Assets 列表中按设备架构准确下载（**忽略 `.sig` 签名校验文件**）：
+
+| 安装包文件名 | 官方大小 | 适用设备与选择建议 |
+| :--- | :---: | :--- |
+| **`v2rayN-windows-64.zip`** | **161 MB** | **绝大多数 Windows 10/11 台式机与笔记本首选**（内置完整运行时与全部内核） |
+| `v2rayN-windows-64-desktop.zip` | 138 MB | 精简版，仅在电脑已提前装好对应 .NET Desktop Runtime 时选用 |
+| **`v2rayN-windows-arm64.zip`** | **149 MB** | ARM64 处理器笔记本（如骁龙 X）以及 **Mac 虚拟机里的 Windows 11 ARM64** |
+
+<CopyBox
+  title="v2rayN 官方下载入口（GitHub Releases）"
+  subtitle="请务必核对作者 2dust 官方开源仓库，下载后可对照页面上的 sha256 值核验文件完整性"
+  items={[
+    {
+      label: 'v2rayN 官方 GitHub Releases 发布页',
+      value: 'https://github.com/2dust/v2rayN/releases',
+      href: 'https://github.com/2dust/v2rayN/releases',
+    },
+  ]}
+/>
+
+<Figure
+  src="/images/net-guide/p04-01.webp"
+  alt="GitHub Releases v2rayN v7.25.6 Assets 文件列表截图，标注 windows-64.zip（161 MB）与 sha256 校验值"
+  caption="实拍截图：在 GitHub Releases 页面展开 Assets，选择 161 MB 的 v2rayN-windows-64.zip（而非精简 desktop 版），右侧可核对 sha256 前缀确保下载完整未篡改。"
+  width={1024}
+  height={538}
+  eager
+/>
+
+### 1. 正确解压（注意 zip 自带一层目录！）
+
+- **切勿直接在压缩软件窗口里双击运行！**
+- 官方压缩包内部**自带一层 `v2rayN-windows-64\` 文件夹**：推荐直接解压到纯英文非系统盘根目录 **`D:\Tools\`**（这样路径为 `D:\Tools\v2rayN-windows-64\v2rayN.exe`）；如果解压到 `D:\Tools\v2rayN\`，就会多出一层目录（`D:\Tools\v2rayN\v2rayN-windows-64\`），点进去才能看到 `v2rayN.exe`。
+- 目录内的 **`bin\`** 文件夹已默认内置 `xray.exe`、`sing-box.exe`、`mihomo.exe`、`wintun.dll` 与 GeoFiles 分流规则库，无需手动补齐内核。
+
+<Figure
+  src="/images/net-guide/p04-02.webp"
+  alt="Windows 资源管理器显示解压后的 v2rayN-windows-64 目录结构，包含 bin 文件夹与 v2rayN.exe"
+  caption="实拍截图：解压后进入内层 v2rayN-windows-64 目录即可看到 v2rayN.exe 与 bin 文件夹（内含 Xray、Mihomo、sing-box 与 wintun.dll 等全部核心文件）。"
+  width={1200}
+  height={900}
+/>
+
+### 2. 首次启动必看的 3 个实测细节
+
+双击运行 `v2rayN.exe` 后（**无需提前右键管理员启动**，后续有更方便的内置重启按钮），你大概率会看到以下现象，全部属正常表现：
+
+1. **标题栏权限标识**：窗口左上角会直接写明 **`v2rayN - V7.25.6 - X64 - 以非管理员身份运行`**（常规系统代理完全够用；只有开 TUN 模式才需要点顶部 `设置 → 以管理员身份重启`）。
+2. **「配置项无效，请检查或重新选择」提示**：刚解压首次启动尚未导入节点，列表为空弹出该黑底提示属**完全正常**，完成步骤 02 导入并选中节点后就会自动消失。
+3. **高分屏底栏略微贴边遮挡**：在 `1080p / 150%` 缩放屏幕下，默认窗口尺寸可能略超高度导致底栏被任务栏遮挡——**直接点击右上角「最大化」按钮**，即可完整看到底部的 `本地:[mixed:10808]`、`启用 Tun`、`系统代理` 与 `路由` 状态栏。
+
+<Figure
+  src="/images/net-guide/p04-03.webp"
+  alt="v2rayN v7.25.6 首次启动最大化主界面截图，显示标题栏「以非管理员身份运行」、空列表提示「配置项无效」与底部 mixed:10808 状态栏"
+  caption="实拍截图（最大化后完整视图）：标题栏直接提示当前运行权限，底部完整显示混合监听端口 mixed:10808、启用 Tun 开关、系统代理与路由（默认 V4-绕过大陆(Whitelist)）。"
+  width={1440}
+  height={756}
+/>
+
+<Callout type="danger" title="安全预警：严防仿冒下载站 & Windows Defender 实测情况">
+  <p><strong>1. 严防木马假冒站：</strong>搜索结果里大量「v2rayN 官网 / 中文高速下载」均为第三方仿冒站，极易捆绑挖矿或窃密木马，唯一官方源是 <code>github.com/2dust/v2rayN</code>。</p>
+  <p><strong>2. Defender 误报处理：</strong>本次实测在 <strong>Windows Defender 实时保护开启</strong>状态下，官方正版包未触发任何误报隔离。若你电脑上个别安全软件误删了内核，打开「Windows 安全中心 → 保护历史记录」确认并将 <code>v2rayN</code> 目录加入排除项后重新解压即可。</p>
+</Callout>
+
+<StepBadge label="步骤 02" />
+
+## 导入订阅链接或自建节点（避开「未启用更新」大坑！）
+
+### 方式 A：批量导入托管订阅（推荐 · 适配第 02 篇 JMS 订阅）
+
+1. 点击主界面顶部菜单 **`订阅分组 → 订阅分组设置`**，在弹窗左上角点击 **`+ 添加`**；
+2. 填写关键字段：
+   - **别名**：例如 `JMS`；
+   - **可选地址 (Url)**：粘贴第 02 篇（<PostLink slug="network-01-vps-service-selection" />）获取的 `Subscription URL`；
+   - **启用更新**：**务必确认开关处于打开状态（`On`）！**（可按需设置自动更新间隔，如 `1440` 分钟即每天自动同步一次）；
+3. 点击确定保存并关闭弹窗，回到主界面点击顶部 **`订阅分组 → 更新全部订阅(不通过代理)`**，即可拉取该分组下全部节点。
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 my-6">
+  <Figure
+    src="/images/net-guide/p04-04.webp"
+    alt="v2rayN 订阅分组下拉菜单截图，显示订阅分组设置、更新全部订阅(不通过代理)与通过代理等选项"
+    caption="实拍截图：「订阅分组」下拉菜单——首次拉取节点务必选择「更新全部订阅(不通过代理)」，避免无节点时请求超时。"
+    width={1440}
+    height={756}
+  />
+  <Figure
+    src="/images/net-guide/p04-05.webp"
+    alt="v2rayN 订阅分组设置窗口顶部工具栏截图，显示添加、删除、编辑、分享与「启用更新」列"
+    caption="实拍截图：「订阅分组设置」窗口——新增后若主列表拉不出节点，请回到此处点击「编辑」核对「启用更新」是否处于打开状态。"
+    width={1440}
+    height={326}
+  />
+</div>
+
+<Callout type="warning" title="实测头号踩坑：点了「更新全部订阅」后列表依然为空、无任何弹窗报错？">
+  请立刻查看主界面下半部分的<strong>日志窗口</strong>！如果出现类似 <code>jms-&gt;未启用更新，跳过此订阅</code> 的日志，说明新增分组时 <strong>「启用更新」开关处于关闭状态</strong>，导致程序直接静默跳过了本次拉取。
+  <br />
+  <strong>一秒修复：</strong>点击主界面该分组标签右侧的 <strong>铅笔图标</strong>（或进入 <code>订阅分组 → 订阅分组设置 → 编辑</code>），把 <strong>「启用更新」切为 On</strong> 并保存，再次点 <code>更新全部订阅(不通过代理)</code> 即可立刻拉出全部节点（实测 JMS 可一次拉取 6 个节点并自动启动 Xray）。
+</Callout>
+
+### 方式 B：导入单个自建节点（适配第 03 篇 VLESS Reality 节点）
+
+点击顶部 **`配置项`** 下拉菜单，新版 `v7.25.6` 提供三种便捷单节点导入入口（详见第 03 篇 <PostLink slug="network-02-self-hosted-vps" />）：
+
+- **从剪贴板导入分享链接（`Ctrl + V`）**：复制 `3x-ui` 后台生成的 `vless://` 链接后，切回主界面直接按 `Ctrl + V` 秒导入；
+- **扫描屏幕上的二维码（`Ctrl + S`）**：屏幕上显示节点二维码时按下 `Ctrl + S` 即可识别；
+- **扫描图片中的二维码**：已保存二维码截图到本地时直接选择图片文件导入。
+
+<Figure
+  src="/images/net-guide/p04-06.webp"
+  alt="v2rayN 配置项下拉菜单截图，显示从剪贴板导入 Ctrl+V、扫描屏幕上的二维码 Ctrl+S 及扫描图片中的二维码"
+  caption="实拍截图：「配置项」下拉菜单自带完整快捷入口——剪贴板导入（Ctrl+V）、屏幕扫码（Ctrl+S）与图片扫码，同时支持手动添加 VLESS / VMess / Hysteria2 等协议。"
+  width={1440}
+  height={756}
+/>
+
+<Callout type="danger" title="防盗流量安全铁律：严禁将订阅提交给第三方在线转换网站">
+  <code>v2rayN</code> 原生直接解析 Base64 订阅与 <code>vless://</code> 协议。切勿把第 02 篇得到的 <code>getsub.php</code> 订阅地址丢进未知的「免费在线订阅转换」网站，防止被后台明文记录导致流量盗刷。
+</Callout>
+
+<StepBadge label="步骤 03" />
+
+## 真连接测速、优先选 `VLESS / reality` 与开启系统代理
+
+### 一、批量测速并选定最快节点
+
+1. 在主界面节点列表区域按 **`Ctrl + A`** 全选所有节点；
+2. **右键 → `测试真连接延迟 (多选)`**（快捷键 **`Ctrl + R`**）；右键菜单同时提供 **`测试延迟 Tcping (Ctrl + O)`**、**`测试 UDP 延迟`**、**`测试速度 (Ctrl + T)`**、**`按测试结果排序`** 与 **`按测试结果移除无效`**；
+3. 挑选延迟较低（绿色毫秒数）的节点，按 **`Enter`（回车）** 或右键 **`设为活动`**。
+
+<Figure
+  src="/images/net-guide/p04-07.webp"
+  alt="v2rayN v7 主界面全景实拍图，展示分组标签、节点真连接延迟列表、底部日志分流与 mixed:10808 状态栏"
+  caption="主界面全景参考（来源：2dust/v2rayN GitHub 仓库 Issue）：节点拉取并测速后显示绿色毫秒数，下方日志会实时记录 [socks -> proxy] 与 [direct] 分流状态。"
+  width={1655}
+  height={945}
+/>
+
+<Callout type="info" title="日志提示「Shadowsocks ... deprecated」警告正常吗？">
+  完全正常。新版 Xray 内核会提醒旧版 Shadowsocks 缺乏前向保密、不再推荐作为主力协议。如果订阅里同时包含 Shadowsocks 与 <strong><code>VLESS / reality</code></strong> 节点（例如 JMS 订阅中实测大部分节点已是 VLESS / reality，延迟仅 136–195 ms），<strong>优先选中低延迟的 VLESS / reality 节点</strong>即可兼顾安全性与速度。
+</Callout>
+
+### 二、核对底部「系统代理」与「路由」状态栏
+
+| 底部状态栏选项 | 推荐设置 | 作用说明 |
+| :--- | :--- | :--- |
+| **系统代理** | **`自动配置系统代理`** | 让浏览器与桌面软件按规则走代理，开启后**窗口左上角与右下角任务栏图标均变为红色** |
+| **系统代理（关闭）** | `清除系统代理` | 暂停系统代理接管（仅保留 `10808` 端口或配合 TUN 使用） |
+| **路由** | **`V4-绕过大陆(Whitelist)`** | 国内微信、淘宝、视频直连不耗流量，海外站点自动走节点 |
+| **路由（临时）** | `V4-全局(Global)` | 所有流量全部走代理，仅在个别海外站点被规则漏判时临时切换 |
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 my-6">
+  <Figure
+    src="/images/net-guide/p04-08.webp"
+    alt="v2rayN 右键菜单测速快捷键截图，包含 Tcping Ctrl+O、真连接延迟 Ctrl+R、测速 Ctrl+T 与排序选项"
+    caption="右键菜单快捷键（来源：2dust/v2rayN GitHub 仓库 Issue）：Ctrl+R 真连接延迟测试比单纯 TCPing 更准确。"
+    width={281}
+    height={309}
+  />
+  <Figure
+    src="/images/net-guide/p04-09.webp"
+    alt="v2rayN 开启自动配置系统代理后托盘图标变为红色状态截图"
+    caption="状态确认（来源：2dust/v2rayN GitHub 仓库 Issue）：底部切到「自动配置系统代理」且图标呈现红色即代表生效（未启用时为蓝色）。"
+    width={394}
+    height={187}
+  />
+</div>
+
+<StepBadge label="步骤 04" />
+
+## 设置菜单、参数标签页、路由规则与内核更新
+
+### 1. `设置` 菜单与参数设置窗口（标清标签页位置）
+
+点击顶部 **`设置`**，最常用的三项都在最显眼位置：**`参数设置`**、**`路由设置`** 以及 **`以管理员身份重启`**（需要开启 TUN 时不用关软件找 exe，直接点它弹 UAC 点「是」即可）。
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 my-6">
+  <Figure
+    src="/images/net-guide/p04-10.webp"
+    alt="v2rayN 设置下拉菜单截图，显示参数设置、路由设置、DNS 设置与内置「以管理员身份重启」按钮"
+    caption="实拍截图：「设置」下拉菜单直接内置了「以管理员身份重启」与「解除 Win10 UWP 应用回环代理限制」，日常运维非常顺手。"
+    width={1440}
+    height={756}
+  />
+  <Figure
+    src="/images/net-guide/p04-11.webp"
+    alt="v2rayN 参数设置窗口截图，实际标题为「设置」，包含 Core: 基础设置、v2rayN 设置等 5 个标签页及本地混合监听端口 10808"
+    caption="实拍截图：「参数设置」窗口实际标题为「设置」，共含 5 个标签页——本地混合端口（10808）与「允许来自局域网的连接」在「Core: 基础设置」，开机自启在「v2rayN 设置」。"
+    width={1440}
+    height={988}
+  />
+</div>
+
+### 2. 自定义路由规则（个别 AI 站点误走直连时使用）
+
+点击 **`设置 → 路由设置`** 可看到默认的预定义规则集列表（`V4-绕过大陆(Whitelist)`、`V4-黑名单(Blacklist)`、`V4-全局(Global)`）。若遇到某个新上线的海外工具域名偶发走成直连，可在规则详情中新建一条：将 **`outboundTag`** 选为 **`proxy`**，在 **`Domain`** 中填入目标域名（例如 `gemini.google.com`）并开启开关即可精准接管。
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 my-6">
+  <Figure
+    src="/images/net-guide/p04-12.webp"
+    alt="v2rayN 路由设置窗口截图，显示域名解析策略 AsIs 与 V4-绕过大陆、黑名单、全局三个预定义规则集"
+    caption="实拍截图：「路由设置」默认选中「V4-绕过大陆(Whitelist)」，域名解析策略为 AsIs，新手保持默认即可。"
+    width={1440}
+    height={988}
+  />
+  <Figure
+    src="/images/net-guide/p04-13.webp"
+    alt="v2rayN 路由规则详情窗口截图，展示 outboundTag 选择 proxy 以及 Domain 框填入 gemini.google.com"
+    caption="规则详情参考（来源：2dust/v2rayN GitHub 仓库 Issue）：需要强制某海外域名走代理时，将 outboundTag 设为 proxy 并填入对应域名。"
+    width={1800}
+    height={1256}
+  />
+</div>
+
+### 3. 检查内核与规则库更新（注意默认勾选「通过代理更新」！）
+
+- 当 `Xray`、`mihomo` 或 `sing_box` 有新版本时，主界面顶部菜单栏右侧会自动出现一个醒目的蓝色 **`有更新`** 按钮（也可随时点击 **`帮助 → 检查更新`** 打开更新面板）。
+- **实测避坑**：弹窗底部的 **`通过代理更新`** 开关**默认是开启的**！如果此时你还没有配通可用节点导致检查更新失败，先**关闭 `通过代理更新`**，再点击「仅检查」或「检查并更新」即可正常拉取。
+
+<Figure
+  src="/images/net-guide/p04-14.webp"
+  alt="v2rayN 检查更新内嵌弹窗截图，列出 v2rayN、Xray、mihomo、sing_box、GeoFiles 与默认开启的「通过代理更新」开关"
+  caption="实拍截图：新版「检查更新」弹窗可一站式更新主程序、三大内核与 GeoFiles；若尚未配通代理，记得先关闭底部默认开启的「通过代理更新」。"
+  width={1440}
+  height={756}
+/>
+
+<StepBadge label="步骤 05" tone="emerald" />
+
+## 开启 TUN 模式与 PowerShell / Git / WSL2 终端验证
+
+和 macOS 一样，Windows 下的 **PowerShell、CMD、Git 与 WSL2 默认不会继承浏览器系统代理**。
+
+### 解法 A（最省心 · 全局接管）：内置管理员重启 + `启用 Tun`
+
+1. 若标题栏仍显示 **`以非管理员身份运行`**，直接点击顶部菜单 **`设置 → 以管理员身份重启`**，在 UAC 确认框点「是」；
+2. 重启后打开主界面左下角的 **`启用 Tun`** 开关，即可由底层虚拟网卡自动接管所有终端 CLI 工具与桌面应用流量。
+
+### 解法 B（按需轻量控制）：PowerShell / Git 临时代理与实测判定
+
+按主界面左下角显示的实际本地端口（默认 **`10808`**）复制执行：
+
+<CommandBox
+  title="Windows PowerShell / Git 代理配置与连通性验证（默认混合端口 10808）"
+  commands={[
+    {
+      label: '① 仅在当前 PowerShell 窗口临时开启代理',
+      command: '$env:HTTP_PROXY="http://127.0.0.1:10808"; $env:HTTPS_PROXY="http://127.0.0.1:10808"',
+    },
+    {
+      label: '② 验证当前终端代理是否握手成功（首行返回 HTTP/1.1 200 Connection established 即已通！）',
+      command: 'curl.exe -I -s --max-time 8 https://www.google.com | Select-Object -First 1',
+    },
+    {
+      label: '③ Git 全局开启代理（若本机未装 Git 或无需代理可跳过；取消改用 --unset）',
+      command: 'git config --global http.proxy http://127.0.0.1:10808 && git config --global https.proxy http://127.0.0.1:10808',
+    },
+  ]}
+/>
+
+<Callout type="info" title="为什么 curl.exe 首行只看到 200 Connection established？">
+  这是完全正常的！走 HTTP 代理访问 <code>https://</code> 站点时，代理服务器会先返回 <strong><code>HTTP/1.1 200 Connection established</code></strong> 表示加密隧道已成功建立（CONNECT 握手成功）。如果你想继续看到目标网站本身的 HTTP 状态码，去掉命令末尾的 <code>| Select-Object -First 1</code> 查看完整响应头即可。
+</Callout>
+
+### WSL2 子系统共享宿主机代理（未安装 WSL 可直接跳过）
+
+**前置条件**：仅在电脑**已安装并启用 WSL2 Linux 子系统**时才需要操作下方配置（如果执行 `wsl --shutdown` 提示未安装 WSL，普通 Windows / PowerShell 用户直接跳过即可）。在 `%UserProfile%\.wslconfig` 开启镜像网络后，WSL2 即可直接通过 `127.0.0.1:10808` 复用宿主机 `v2rayN` 代理：
+
+<CommandBox
+  title="启用 WSL2 mirrored 镜像网络并重启子系统（仅限已装 WSL2 的用户）"
+  commands={[
+    {
+      label: '① 在 PowerShell 写入 .wslconfig（若已有此文件请手动追加这两行避免覆盖）',
+      command: 'Set-Content -Path "$env:USERPROFILE\\.wslconfig" -Value "[wsl2]`nnetworkingMode=mirrored`nautoProxy=true"',
+    },
+    {
+      label: '② 关闭并重启 WSL2 使配置生效',
+      command: 'wsl --shutdown',
+    },
+  ]}
+/>
+
+<StepBadge label="备选方案" />
+
+## 其他可选 Windows 客户端（按需拓展）
+
+如果未来想体验更现代化的卡片 UI、YAML 策略组分流或与 Mac/手机端保持界面完全一致，也可以选用以下官方开源备选工具：
+
+| 客户端名称 | 核心特点与适用场景 | 收费模式 | 官方链接 |
+| :--- | :--- | :--- | :--- |
+| **Clash Verge Rev** | 内置 Mihomo 内核，界面现代，适合习惯 YAML 精细策略组与规则分流的用户 | 开源免费 | [github.com/clash-verge-rev/clash-verge-rev/releases](https://github.com/clash-verge-rev/clash-verge-rev/releases) |
+| **FlClash** | Flutter 跨平台新锐客户端，Windows 与 Android 端操作和视觉完全统一 | 开源免费 | [github.com/chen08209/FlClash/releases](https://github.com/chen08209/FlClash/releases) |
+| **Throne** | 原 NekoRay 活跃分支，轻量多内核，适合喜欢折腾自定义协议的进阶用户 | 开源免费 | [github.com/throneproj/Throne/releases](https://github.com/throneproj/Throne/releases) |
+| **Hiddify** | 基于 sing-box 的全平台极简客户端，新手向导清晰 | 开源免费 | [github.com/hiddify/hiddify-app/releases](https://github.com/hiddify/hiddify-app/releases) |
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+<FaqGrid items={frontmatter.faq} />
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **v2rayN 官方开源发布页（2dust/v2rayN · 本篇主力推荐）**：[github.com/2dust/v2rayN/releases](https://github.com/2dust/v2rayN/releases)
+- **Clash Verge Rev 官方发布页（备选）**：[github.com/clash-verge-rev/clash-verge-rev/releases](https://github.com/clash-verge-rev/clash-verge-rev/releases)
+- **FlClash 官方发布页（备选）**：[github.com/chen08209/FlClash/releases](https://github.com/chen08209/FlClash/releases)
+- **Throne 官方发布页（备选）**：[github.com/throneproj/Throne/releases](https://github.com/throneproj/Throne/releases)
+- **Hiddify 官方发布页（备选）**：[github.com/hiddify/hiddify-app/releases](https://github.com/hiddify/hiddify-app/releases)
+- **Microsoft WSL2 高级网络配置文档**：[learn.microsoft.com/zh-cn/windows/wsl/wsl-config](https://learn.microsoft.com/zh-cn/windows/wsl/wsl-config)

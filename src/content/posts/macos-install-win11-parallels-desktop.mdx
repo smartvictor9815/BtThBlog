@@ -1,15 +1,41 @@
 ---
-title: 'MacOS安装Parallels Desktop操作指南'
+title: 'macOS 安装 Parallels Desktop 操作指南'
 subtitle: 'Apple Silicon Mac 极简开箱方案：微软官方授权一键部署 Windows 11 ARM64、Coherence 融合模式、共享桌面避坑与磁盘空间回收'
 description: '适用于所有 Apple Silicon Mac（M1–M5 全系芯片）的 Parallels Desktop 保姆级实战指南：含 Standard/Pro 版本选型、14 天官方免费试用、在线拉取卡住离线兜底、关闭共享桌面混乱、Mac 磁盘空间回收及与 VMware Fusion 对比。'
 series: 'macos-vm-guide'
+tool: 'Parallels Desktop'
+goal: '一键安装 Windows 11'
 seriesOrder: 3
 pubDate: 2027-01-01
+updatedDate: 2027-01-02
 readingTime: '约 7 分钟'
 estimatedDuration: '约 10–15 分钟'
 appliesTo: 'Apple Silicon Mac (M1–M5 全系)'
 difficulty: '零基础友好'
 tags: ['macOS', 'Parallels Desktop', 'Windows 11 ARM64', 'Apple Silicon', '虚拟机']
+faq:
+  - q: Q1. 一键下载 Windows 11 卡住、失败或安装蓝屏？
+    reason: 国内直连微软服务器断流，或误导入了 x64 镜像 / PD 版本过旧。
+    solution: 详见「步骤 02」：升级到最新版 PD，并改用从微软官网下载的本地离线 ARM64 ISO 拖入安装。
+    accent: rose
+    target: 步骤 02
+  - q: Q2. Mac 和 Windows 桌面混在一起，或软件提示文件只读/拒绝访问？
+    reason: 默认开启了「共享配置文件」，或 macOS 未授予 PD 完全磁盘访问权限。
+    solution: 详见「步骤 01 与步骤 05」：在 macOS 隐私设置中开启完全磁盘访问权限，并在 PD 配置 → 选项 → 共享中关闭「共享配置文件」。
+    accent: amber
+    target: 步骤 05
+  - q: Q3. Windows 删了大文件，但 Mac 硬盘空间依然爆满？
+    reason: 虚拟硬盘容器（.pvm）默认动态扩容但不会自动缩容，或积压了大量旧快照。
+    solution: 详见「步骤 06」：彻底关机后点顶部菜单「文件 → 释放磁盘空间」，并定期清理不再需要的旧快照。
+    accent: sky
+    target: 步骤 06
+  - q: Q4. 软件兼容边界与卡顿排查？
+    bullets:
+      - 8 GB 内存 Mac 固定分配 4 核 + 4 GB 内存；16 GB Mac 分配 4 核 + 6–8 GB 内存最稳妥。
+      - 日常办公软件通过 Windows 11 ARM64 内置 Prism 流畅兼容，但带内核级反作弊的大型端游与老旧硬件驱动仍可能不兼容。
+      - 若仅轻度使用不想付费，可直接切换本专辑的免费 VMware Fusion 方案。
+    accent: emerald
+    target: 步骤 04
 ---
 
 import InfoCards from '../../components/InfoCards.astro';
@@ -58,7 +84,7 @@ import PostLink from '../../components/PostLink.astro';
 ### 选型速览：Parallels Desktop 还是 VMware Fusion？
 
 - **选 Parallels Desktop（付费订阅/买断）**：追求极致省心、需要 **Coherence 融合模式**（像原生 Mac 应用一样单独开 Windows 窗口）、频繁外接 USB/打印机等外设，或有 3D/图形办公诉求。
-- **选 VMware Fusion（官方免费）**：预算为零、仅偶尔打开 Windows 处理政务/网银/办公文档，直接参考本专辑第 02 篇 <PostLink slug="macos-install-win11-vmware-fusion-26h2">MacOS安装VMware Fusion操作指南</PostLink>（完整对比见第 01 篇 <PostLink slug="macos-win11-vm-comparison-guide">终极选型指南</PostLink>）。
+- **选 VMware Fusion（官方免费）**：预算为零、仅偶尔打开 Windows 处理政务/网银/办公文档，直接参考本专辑第 02 篇 <PostLink slug="macos-install-win11-vmware-fusion-26h2">macOS 安装 VMware Fusion 操作指南</PostLink>（完整对比见第 01 篇 <PostLink slug="macos-win11-vm-comparison-guide">终极选型指南</PostLink>）。
 
 <StepBadge label="准备阶段" tone="indigo" />
 
@@ -73,7 +99,7 @@ import PostLink from '../../components/PostLink.astro';
 | :--- | :--- | :--- | :--- | :--- |
 | **Standard 标准版（订阅）** | 按年订阅 | 约 **¥498 / 年**（$99.99/年） | 4 核 CPU / 8 GB 内存 | 含订阅期内所有大版本免费升级；日常办公、学习首选 |
 | **Standard 标准版（买断）** | 一次性买断 | 约 **¥748–1,128**（$219.99） | 4 核 CPU / 8 GB 内存 | 仅限当季大版本永久使用，跨代 macOS 升级需另购升级包 |
-| **Pro 专业版** | 仅按年订阅 | 约 **¥678 / 年**（$119.99/年） | 32 核 CPU / 128 GB 内存 | 开发者与重度用户，解锁 WSL2/Docker 嵌套虚拟化与 CLI |
+| **Pro 专业版** | 仅按年订阅 | 约 **¥678 / 年**（$119.99/年） | 32 核 CPU / 128 GB 内存 | 适合需要更多内存和 CPU 的用户。Apple Silicon 上不支持嵌套虚拟化，无法运行 WSL 2 |
 | **Business 商业版** | 仅按年订阅 | 按设备年付（约 $149.99/年/台） | 32 核 CPU / 128 GB 内存 | 企业与 IT 团队，支持集中部署、批量许可与策略管控 |
 | **学生 / 教育优惠** | 按年订阅 | 官网 **最高 5 折**（约 ¥249–339/年） | 对应标准版 / 专业版 | 高校师生专享，支持中国高校 CARSI 认证或 `.edu` 邮箱验证 |
 
@@ -160,7 +186,7 @@ Parallels Desktop 启动后会自动弹出「安装助手」，提供两种安�
 
 <Callout type="info" title="Windows 激活与跳过联网建本地账户提示">
   <p><strong>关于激活：</strong>通过 PD 安装的 Windows 11 ARM64 同样需要正版微软密钥激活；未激活状态下仅限制换壁纸等个性化设置，日常办公软件均可正常使用。</p>
-  <p><strong>关于离线本地账户：</strong>若使用本地 ISO 安装时卡在联网页或不想绑定微软账号，可在联网界面按 <code>Fn + Shift + F10</code> 呼出命令行，输入下方任一命令即可跳过联网创建本地账户。</p>
+  <p><strong>关于离线本地账户：</strong>若使用本地 ISO 安装时卡在联网页或不想绑定微软账号，可在联网界面按 <code>Fn + Shift + F10</code> 呼出命令行，部分旧版镜像支持下方命令创建本地账户，若不支持请按向导联网配置。</p>
 </Callout>
 
 <CommandBox
@@ -171,7 +197,7 @@ Parallels Desktop 启动后会自动弹出「安装助手」，提供两种安�
       command: 'OOBE\\BYPASSNRO',
     },
     {
-      label: '新版兜底命令（若最新 Win11 镜像提示找不到 bypassnro 时改用此条）',
+      label: '另一种旧版方式（取决于系统版本）',
       command: 'start ms-cxh:localonly',
     },
   ]}
@@ -284,41 +310,13 @@ Parallels Desktop 的核心体验在于与 macOS 的深度融合，但有两个�
 
 高频避坑解法已全部嵌入上方对应步骤，遇到异常时可按以下 4 项快速回查：
 
-<FaqGrid
-  items={[
-    {
-      q: 'Q1. 一键下载 Windows 11 卡住、失败或安装蓝屏？',
-      reason: '国内直连微软服务器断流，或误导入了 x64 镜像 / PD 版本过旧。',
-      solution: '详见「步骤 02」：升级到最新版 PD，并改用从微软官网下载的本地离线 ARM64 ISO 拖入安装。',
-      accent: 'rose',
-    },
-    {
-      q: 'Q2. Mac 和 Windows 桌面混在一起，或软件提示文件只读/拒绝访问？',
-      reason: '默认开启了「共享配置文件」，或 macOS 未授予 PD 完全磁盘访问权限。',
-      solution: '详见「步骤 01 与步骤 05」：在 macOS 隐私设置中开启完全磁盘访问权限，并在 PD 配置 → 选项 → 共享中关闭「共享配置文件」。',
-      accent: 'amber',
-    },
-    {
-      q: 'Q3. Windows 删了大文件，但 Mac 硬盘空间依然爆满？',
-      reason: '虚拟硬盘容器（.pvm）默认动态扩容但不会自动缩容，或积压了大量旧快照。',
-      solution: '详见「步骤 06」：彻底关机后点顶部菜单「文件 → 释放磁盘空间」，并定期清理不再需要的旧快照。',
-      accent: 'sky',
-    },
-    {
-      q: 'Q4. 软件兼容边界与卡顿排查？',
-      bullets: [
-        '8 GB 内存 Mac 固定分配 4 核 + 4 GB 内存；16 GB Mac 分配 4 核 + 6–8 GB 内存最稳妥。',
-        '日常办公软件通过 Windows 11 ARM64 内置 Prism 流畅兼容，但带内核级反作弊的大型端游与老旧硬件驱动仍可能不兼容。',
-        '若仅轻度使用不想付费，可直接切换本专辑第 02 篇的免费 VMware Fusion 方案。',
-      ],
-      accent: 'emerald',
-    },
-  ]}
-/>
+<FaqGrid items={frontmatter.faq} />
 
 <StepBadge label="官方链接" tone="indigo" />
 
 ## 官方参考链接
+
+- [Parallels 官方说明：Apple Silicon 功能限制](https://kb.parallels.com/en/128914)
 
 - **Parallels Desktop 官方下载与 14 天免费试用**：[parallels.com/products/desktop/download](https://www.parallels.com/products/desktop/download/)
 - **Parallels Desktop 官方产品与版本对比页（Standard / Pro）**：[parallels.com/products/desktop](https://www.parallels.com/products/desktop/)

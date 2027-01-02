@@ -1,0 +1,301 @@
+---
+title: 'macOS 客户端配置指南：V2rayU 安装、订阅与终端 AI Agent 代理全流程'
+subtitle: 'Apple Silicon（M1–M5 全系）与 Intel Mac 通用：主力推荐原生免转换的 V2rayU，全程图文拆解安装防拦截、订阅与扫码导入、PAC / 全局 / TUN 模式与终端代理配置'
+description: '专注 macOS 原生轻量客户端 V2rayU：配全套官方界面截图手把手演示官网下载与 Gatekeeper 放行、托管订阅与自建节点导入、菜单栏测速、PAC 规则维护、Advance 端口核对及终端 AI Agent 代理配置，文末附其他可选 macOS 客户端官方入口。'
+publicTitle: 'macOS 客户端配置指南 · 第 05 篇（受保护）'
+publicDescription: '本文档采用 AES-256-GCM 本地加密，仅限受邀读者凭访问口令在浏览器端解密阅读。'
+protected: true
+series: 'network-guide'
+seriesOrder: 5
+pubDate: 2027-01-02
+updatedDate: 2027-01-02
+readingTime: '约 10 分钟'
+estimatedDuration: '约 5–10 分钟'
+appliesTo: 'macOS（Apple Silicon M1–M5 / Intel）'
+difficulty: '零基础友好'
+tags: ['macOS', 'V2rayU', 'AI Agent', '终端代理', 'Apple Silicon']
+faq:
+  - q: Q1. 双击 DMG 或启动 V2rayU 提示「无法验证开发者」或「已损坏」怎么办？
+    reason: 开源软件未走苹果商店公证签名，触发了 macOS Gatekeeper 安全隔离拦截。
+    solution: 先确认文件来自官方 GitHub Releases，拖入「应用程序」文件夹后，到「系统设置 → 隐私与安全性」点「仍要打开」，或执行步骤 01 的 xattr 清理命令。
+    accent: rose
+    target: 步骤 01
+  - q: Q2. 更新订阅拉不出节点，或使用屏幕扫码导入毫无反应？
+    reason: 订阅链接末尾有多余空格或当前处于坏节点代理中；屏幕扫码首次需要 macOS「屏幕录制」权限。
+    solution: 核对 Subscribe 里的链接完整无空格并点击 update servers；扫码无反应请到「系统设置 → 隐私与安全性 → 录屏与系统录音」勾选允许 V2rayU。
+    accent: amber
+    target: 步骤 02
+  - q: Q3. 开启 Pac Mode 后，个别海外 AI 网站或开发工具还是打不开？
+    reason: 内置 GFWList 规则未收录该新域名，导致请求被判为国内直连。
+    solution: 在「Pac」偏好设置页的 User Rules 中手动追加该域名规则并点击保存更新，或临时切到 Global Mode / TUN 模式。
+    accent: sky
+    target: 步骤 03
+  - q: Q4. 浏览器已通，但终端运行 Claude Code / Codex / Git 依然连接超时？
+    reason: macOS 终端（zsh / bash）默认不会自动读取菜单栏的系统 HTTP 代理。
+    solution: 在新版 V2rayU 开启内置 TUN 模式全局接管，或在菜单栏点击「Copy HTTP Proxy Shell Export Line」一键复制命令粘贴到终端（默认 HTTP 端口 1087）。
+    accent: emerald
+    target: 步骤 05
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import CommandBox from '../../components/CommandBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+import Figure from '../../components/Figure.astro';
+
+在 macOS 上，如果追求**原生轻量、免格式转换、省心长期常驻菜单栏**，本篇主力只推荐一款开源老牌工具：**`V2rayU`**。下面配齐 6 张官方界面截图，从下载防拦截、导入订阅/自建节点、PAC 规则维护、本地端口核对一直讲到让 **Claude Code / Codex / Git / Homebrew** 终端全链路走通；如果你有特殊进阶需求，文末也整理了其他可选客户端官方链接。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '为什么主力只推 V2rayU',
+      lines: [
+        '原生直接解析 JMS Base64 订阅',
+        '免任何第三方在线格式转换，零泄露',
+        '兼容 vless:// / vmess:// / ss://',
+      ],
+    },
+    {
+      num: '02',
+      title: '架构与版本支持',
+      lines: [
+        'Apple Silicon（M1–M5）与 Intel 通用',
+        '最新 v5.4.2 两个 DMG 均为通用版',
+        '已内置 TUN 模式与自动唤醒恢复',
+      ],
+    },
+    {
+      num: '03',
+      title: '终端 AI 工具全打通',
+      lines: [
+        '默认 HTTP 端口 1087 / SOCKS 1080',
+        '菜单栏一键复制终端 export 命令',
+        '开启 TUN 模式可全局自动接管终端',
+      ],
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 01" tone="indigo" />
+
+## 下载安装 `V2rayU` 与解除 macOS 安全拦截
+
+1. 打开下方官方 Releases 页面，下载最新正式版的 DMG 安装包：
+   - 官方最新 **v5.4.2** 发布的 **`V2rayU-arm64.dmg`** 与 **`V2rayU-64.dmg`** 均已打包为 **Intel + Apple Silicon（M1–M5）通用版**，任选其一即可（忽略 `V2rayU-dSYM.zip`，那是开发者崩溃调试符号文件）。
+2. 双击打开 DMG 后，**务必将 `V2rayU` 图标拖入 `Applications（应用程序）` 文件夹**，再从启动台或应用程序文件夹打开（不要直接在挂载的 DMG 窗口里双击运行，否则无法正常保存配置与开机自启）。
+3. 启动成功后，Mac 顶部右上角菜单栏会出现 **`V`** 字样图标，点击即可展开完整控制菜单：
+
+<CopyBox
+  title="V2rayU 官方下载入口（GitHub Releases）"
+  subtitle="请认准作者 yanue 官方开源仓库，谨防搜索引擎广告位里的仿冒打包站"
+  items={[
+    {
+      label: 'V2rayU 官方 GitHub Releases 发布页',
+      value: 'https://github.com/yanue/V2rayU/releases',
+      href: 'https://github.com/yanue/V2rayU/releases',
+    },
+  ]}
+/>
+
+<Figure
+  src="/images/net-guide/p03-01.webp"
+  alt="V2rayU 顶部菜单栏完整下拉菜单截图，包含核心开关、Pac/Global/Manual 模式、Subscribe、Import、Scan QR Code 和 Copy HTTP Proxy Shell Export Line"
+  caption="官方界面参考（来源：yanue/V2rayU GitHub 仓库）：启动后从顶部菜单栏即可完成核心启停、路由模式切换、订阅管理、节点导入与终端代理命令复制。（注：v5.x 新版菜单界面还会额外提供 TUN 虚拟网卡开关等选项。）"
+  width={566}
+  height={850}
+  eager
+/>
+
+<Callout type="warning" title="高频拦截：提示「无法验证开发者」或「已损坏，无法打开」">
+  请先确认 DMG 下载自 <code>github.com/yanue/V2rayU</code> 官方仓库。macOS 拦截未公证开源应用时，先进入「系统设置 → 隐私与安全性」滑到底部点击 <strong>「仍要打开」</strong>；如果弹出「已损坏，建议移到废纸篓」，打开 Mac 终端粘贴执行下方命令移除隔离属性后再启动即可。
+</Callout>
+
+<CommandBox
+  title="解除 macOS 对 V2rayU 的 Gatekeeper 隔离标记"
+  commands={[
+    {
+      label: '移除 com.apple.quarantine 属性（需输入一次 Mac 开机管理员密码，输入时屏幕不回显）',
+      command: 'sudo xattr -rd com.apple.quarantine /Applications/V2rayU.app',
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 02" />
+
+## 导入订阅链接或自建节点（订阅 / 剪贴板 / 扫码三种方式）
+
+根据你在前两篇准备的服务类型，任选对应导入方式即可：
+
+### 方式 A：批量导入托管订阅（推荐 · 适配第 02 篇 JMS 订阅）
+
+1. 点击菜单栏 `V2rayU` 图标 → **`Subscribe...`**（或 `Preferences... → Subscribe` 标签页）；
+2. 在 **`url`** 输入框粘贴你的 `Subscription URL`（详见第 02 篇 <PostLink slug="network-01-vps-service-selection" />）；
+3. 在 **`remark`** 输入备注名（例如 `JMS`）；
+4. 点击右侧 **`add`** 将其加入下方列表；
+5. 点击右下角蓝色按钮 **`update servers`**，`V2rayU` 会直接原生拉取并解析全部节点，出现在菜单栏 **`Servers`** 子菜单中。
+
+<Figure
+  src="/images/net-guide/p03-02.webp"
+  alt="V2rayU 官方 Subscribe 订阅设置窗口，标示 url、remark 输入框、add 按钮与 update servers 按钮"
+  caption="官方界面参考（来源：yanue/V2rayU GitHub 仓库）：在 Subscribe 页填入 url 与 remark → 点 add → 点右下角 update servers，原生直连解析 Base64 订阅，无需任何第三方格式转换。"
+  width={920}
+  height={876}
+/>
+
+### 方式 B：导入单个自建节点（适配第 03 篇 VLESS Reality 节点）
+
+`V2rayU` 同时支持三种快捷导入方式，配合第 03 篇 <PostLink slug="network-02-self-hosted-vps" /> 使用非常顺手：
+
+- **剪贴板一键导入（最推荐）**：在 `3x-ui` 后台复制 `vless://`（或 `vmess://` / `ss://`）节点链接 → 点菜单栏 **`Import Server From Pasteboard`** 即可自动识别入库；
+- **屏幕扫码导入**：把节点二维码显示在屏幕上 → 点菜单栏 **`Scan QR Code From Screen`**（v5.x 首次扫码会提示授权 macOS「屏幕录制」权限，且当屏幕有多个二维码时会自动优先识别支持的代理链接）；
+- **在配置窗口导入或微调**：点击菜单栏 **`Configure...`**，切到顶部的 **`Import`** 标签页粘贴链接并点 **`Import`**，下方会直接显示生成的本地监听端口（`socks: 1080` / `http: 1087`）与完整 JSON 配置，切到 `Manual` 可手动核对或修改字段。
+
+<Figure
+  src="/images/net-guide/p03-03.webp"
+  alt="V2rayU Configure 配置窗口的 Import 标签页，展示 URL 输入框与包含 1080/1087 监听端口的 JSON 配置"
+  caption="官方界面参考（来源：yanue/V2rayU GitHub 仓库）：点击 Configure... → Import 可直接粘贴单条节点链接导入，左侧列表管理所有节点，下方可见本地 SOCKS（1080）与 HTTP（1087）入站配置。"
+  width={1196}
+  height={1134}
+/>
+
+<Callout type="danger" title="安全铁律：严禁把订阅链接粘贴到任何在线转换网站！">
+  <code>V2rayU</code> 的核心优势之一就是<strong>原生直接解析 Base64 订阅链接</strong>。请绝不要把第 02 篇获得的 <code>getsub.php</code> 地址丢进网上来路不明的「免费在线订阅转换」网站，否则服务端明文记录后流量会被迅速盗刷。
+</Callout>
+
+<StepBadge label="步骤 03" />
+
+## 菜单栏测速、路由模式对比与 PAC 分流维护
+
+导入完成后，点击菜单栏 **`V2rayU` → `Servers`** 选中你要使用的节点（如 `s3` / `s4` 或自建节点），并确保顶部显示 **`V2ray-Core: On`**。
+
+### 四种常见运行模式怎么选？
+
+| 模式名称 | 流量走向 | 适用场景建议 |
+| :--- | :--- | :--- |
+| **`Pac Mode`（日常首选）** | 命中规则的海外域名走代理，国内网站直接直连 | **最省流量且不影响微信/网银/国内网站速度**，日常办公常开 |
+| **`Global Mode`（全局）** | 浏览器与系统代理支持的全部流量都走海外节点 | 临时访问 PAC 规则未收录的海外站点或调试登录异常时使用 |
+| **`Manual Mode`（手动）** | 仅启动本地 `1080` / `1087` 端口，不修改 macOS 系统代理 | 只想给特定软件或终端按需走代理、不干扰其他应用时使用 |
+| **`TUN 模式`（v5.x 新增）** | 通过虚拟网卡接管整机流量（含终端、CLI、IDE） | 跑 Claude Code / Codex / Docker 等不读系统代理的开发者工具最省心 |
+
+### PAC 规则维护（遇到个别网站没自动走代理时）
+
+点击菜单栏 **`Preferences... → Pac`**（或 **`Pac File...`**）即可打开 PAC 规则面板：
+
+- 顶部 **`GFW List URL`** 为自动分流名单地址，点击右侧 **`Save And Update Pac From GFW List`** 可一键拉取最新规则；
+- 如果某个新推出的 AI 工具域名在 `Pac Mode` 下依然打不开，只需在下方 **`User Rules`** 文本框中**每行填入一条规则**（例如 `||example.com`），再点击保存更新即可立即生效；
+- 平时想查看当前生成出来的完整规则，点击 **`View Pac File`** 即可核对。
+
+<Figure
+  src="/images/net-guide/p03-04.webp"
+  alt="V2rayU 官方 Pac 偏好设置界面，展示 GFW List URL、User Rules 自定义规则区与 Save And Update Pac From GFW List 按钮"
+  caption="官方界面参考（来源：yanue/V2rayU GitHub 仓库）：遇到 PAC 漏掉的新域名，可在 User Rules 按行补充规则并点击 Save And Update Pac From GFW List 更新生效。"
+  width={920}
+  height={876}
+/>
+
+<StepBadge label="步骤 04" />
+
+## 偏好设置核对：`General` 常规与 `Advance` 本地端口
+
+建议在日常使用前花 30 秒核对一下 `Preferences...` 里的两个关键页签：
+
+### 1. `General` 常规设置（建议全部勾选）
+
+- **`Launch V2rayU at login`**：开机登录自动常驻菜单栏，不用每次重启手动打开；
+- **`Check for Updates automutically`**：自动检查新版（及时获得 Xray 内核与 TUN 稳定性修复）；
+- **`Clear Logs Everyday Automutically`**：每天自动清理日志，防止长时间运行堆积占用硬盘；需要排错时点击 **`show logs`** 即可快速定位报错原因。
+
+<Figure
+  src="/images/net-guide/p03-05.webp"
+  alt="V2rayU 官方 General 常规设置界面，展示开机自启、自动检查更新、每天自动清理日志与查看日志按钮"
+  caption="官方界面参考（来源：yanue/V2rayU GitHub 仓库）：日常建议开启开机自启与自动清理日志，排查节点报错时点下方 show logs 即可查看实时日志。"
+  width={920}
+  height={716}
+/>
+
+### 2. `Advance` 高级设置（重点记下本地端口号！）
+
+- **`Local Sock Listen Port`**：默认 **`1080`**（供支持 SOCKS5 的软件调用）；
+- **`Local Http Listen Port`**：默认 **`1087`**（**下一步配置终端环境变量就要用到这个端口**）；
+- **`Enable UDP`**：建议保持勾选，语音通话与 DNS 查询更稳；
+- **`Pac Server Listen Port`**：默认 **`1089`**，如与本机其他开发服务冲突可在此改掉并点蓝色 **`save settings`**。
+
+<Figure
+  src="/images/net-guide/p03-06.webp"
+  alt="V2rayU 官方 Advance 高级设置界面，明确显示 SOCKS 端口 1080、HTTP 端口 1087、PAC 端口 1089 与 Enable UDP 开关"
+  caption="官方界面参考（来源：yanue/V2rayU GitHub 仓库）：默认本地监听端口为 SOCKS 1080 / HTTP 1087 / PAC 1089。修改任何选项后务必点击底部 save settings 保存生效。"
+  width={920}
+  height={716}
+/>
+
+<Callout type="warning" title="防坑提示：异常强制退出 V2rayU 后 Mac 突然断网怎么办？">
+  如果在开启 <code>Pac Mode</code> 或 <code>Global Mode</code> 时客户端被异常强杀，macOS 网络设置中可能残留旧代理指向导致国内网页也打不开。只需前往 <strong>「系统设置 → 网络 → Wi-Fi → 详细信息 → 代理」</strong>，手动关闭「自动代理配置」「网页代理 (HTTP)」「安全网页代理 (HTTPS)」「SOCKS 代理」并点好即可立刻恢复上网。
+</Callout>
+
+<StepBadge label="步骤 05" tone="emerald" />
+
+## 配置终端代理：让 Claude Code / Codex / Git / Homebrew 稳定连通
+
+在 macOS 上，浏览器会跟着菜单栏模式走，但 **终端（Terminal / iTerm2 / Warp）默认不会读取系统代理**，所以经常遇到「浏览器能打开网页，终端跑 `claude`、`codex`、`git clone` 或 `brew install` 却一直超时」。提供两种标准解法：
+
+### 解法 A（最省心 · V2rayU v5.x 内置 TUN 模式）
+
+新版 `V2rayU` 已直接集成 **TUN（虚拟网卡）模式**，在客户端内开启 TUN 并授权管理员密码后，终端、IDE 与桌面 CLI 工具会自动按规则走代理，无需手动敲命令。v5.4+ 还内置了**「公共 Wi-Fi 网页登录时自动暂停 TUN」**与睡眠唤醒后自动重建恢复机制，日常携带 MacBook 外出也更稳妥。
+
+### 解法 B（最轻量 · 一键复制或配置 zsh 快捷函数）
+
+你既可以直接点击菜单栏里的 **`Copy HTTP Proxy Shell Export Line`**（见步骤 01 截图倒数第 5 项）复制到终端回车生效，也可以复制下方命令按默认 **`1087`（HTTP）/ `1080`（SOCKS5）** 端口配置：
+
+<CommandBox
+  title="macOS zsh / bash 终端代理环境变量（默认 HTTP 1087 / SOCKS5 1080）"
+  commands={[
+    {
+      label: '① 仅在当前终端窗口临时开启代理',
+      command: 'export https_proxy=http://127.0.0.1:1087 http_proxy=http://127.0.0.1:1087 all_proxy=socks5://127.0.0.1:1080',
+    },
+    {
+      label: '② 写入 ~/.zshrc，以后随时输入 proxy_on / proxy_off 一键开关',
+      command: 'cat << \'EOF\' >> ~/.zshrc\nproxy_on() { export https_proxy=http://127.0.0.1:1087 http_proxy=http://127.0.0.1:1087 all_proxy=socks5://127.0.0.1:1080; echo "V2rayU Proxy ON (1087/1080)"; }\nproxy_off() { unset https_proxy http_proxy all_proxy; echo "Proxy OFF"; }\nEOF\nsource ~/.zshrc',
+    },
+    {
+      label: '③ 验证终端是否已成功走通代理（返回 HTTP 状态头即代表成功）',
+      command: 'curl -I -s --max-time 5 https://www.google.com | head -n 1',
+    },
+  ]}
+/>
+
+<StepBadge label="备选方案" />
+
+## 其他可选 macOS 客户端（按需拓展）
+
+如果未来你想尝试 YAML 精细策略组、跨端界面统一，或需要更专业的 macOS 抓包调试功能，也可以参考以下官方主流备选工具：
+
+| 客户端名称 | 核心特点与适用场景 | 收费模式 | 官方链接 |
+| :--- | :--- | :--- | :--- |
+| **Clash Verge Rev** | 内置 Mihomo 内核，界面现代，适合习惯 YAML 精细策略组与规则分流的用户 | 开源免费 | [github.com/clash-verge-rev/clash-verge-rev/releases](https://github.com/clash-verge-rev/clash-verge-rev/releases) |
+| **FlClash** | Flutter 跨平台新锐客户端，桌面端与 Android 手机端操作体验完全统一 | 开源免费 | [github.com/chen08209/FlClash/releases](https://github.com/chen08209/FlClash/releases) |
+| **sing-box** | 官方 Apple 生态客户端，协议支持最全，适合喜欢原生 JSON 配置的进阶玩家 | 开源免费 | [sing-box.sagernet.org](https://sing-box.sagernet.org/) |
+| **Stash for macOS** | 完整兼容 Clash 生态，支持与 iPhone / iPad 端通过 iCloud 自动同步配置 | 买断付费 | [stash.wiki](https://stash.wiki/) |
+| **Surge for Mac** | 老牌 macOS 专业网络工具，集代理、MITM 抓包、调试与局域网增强网关于一体 | 买断付费 | [nssurge.com](https://nssurge.com/) |
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+<FaqGrid items={frontmatter.faq} />
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **V2rayU 官方开源发布页（yanue/V2rayU · 本篇主力推荐）**：[github.com/yanue/V2rayU/releases](https://github.com/yanue/V2rayU/releases)
+- **V2rayU 官方 GitHub 仓库与说明文档**：[github.com/yanue/V2rayU](https://github.com/yanue/V2rayU)
+- **Clash Verge Rev 官方发布页（备选）**：[github.com/clash-verge-rev/clash-verge-rev/releases](https://github.com/clash-verge-rev/clash-verge-rev/releases)
+- **FlClash 官方发布页（备选）**：[github.com/chen08209/FlClash/releases](https://github.com/chen08209/FlClash/releases)
+- **sing-box 官网（备选）**：[sing-box.sagernet.org](https://sing-box.sagernet.org/)
+- **Stash 官网（备选）**：[stash.wiki](https://stash.wiki/)
+- **Surge 官网（备选）**：[nssurge.com](https://nssurge.com/)

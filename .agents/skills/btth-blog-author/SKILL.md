@@ -14,6 +14,7 @@ Follow these steps whenever adding a new album, writing a new guide, or updating
 
 ## 1. Plan Album & Chapter Placement
 - **New album**: Add `src/content/series/<slug>.json` following `src/content.config.ts` (`slug`, `title`, `subtitle`, `description`, `badge`, `status`, `accent`, `tags`, `order`, `updatedAt`).
+- Optional fields: use `goal` and `tool` for the homepage guide finder. Only set `testedAt` and `testedEnvironment` after a real test. Keep `updatedDate` separate.
 - **New post**: Add `src/content/posts/<slug>.mdx` referencing `series` and `seriesOrder`. If inserting before existing posts, renumber `seriesOrder` and grep all `第 0X 篇` references across sibling posts to keep them aligned.
 
 ## 2. Research Official Facts & Community Pitfalls
@@ -34,22 +35,27 @@ Structure every tutorial with consistent components from `src/components/`:
 - `<CommandBox />` — one-click copyable CLI/CMD commands
 - `<Callout type="info|success|warning|danger" />` — inline pitfall & warning boxes
 - `<Figure />` — captioned lightbox screenshots
-- `<FaqGrid />` — concise 4-item quick index near the end
+- `<FaqGrid items={frontmatter.faq} />` — place four FAQ entries in frontmatter. Each `target` must match a unique StepBadge label. The troubleshooting page reads the same data.
 - `<PostLink slug="..." />` — all cross-post links
 - End cleanly with `<StepBadge label="官方链接" tone="indigo" />` + `## 官方参考链接` (no meta source-audit block).
 
 ## 5. Verify Locally
 Run full validation before committing:
 ```bash
-pnpm check && pnpm build
+pnpm validate
+pnpm test:browser
 ```
 - Confirm `0 errors`, `0 warnings`, and zero missing `/images/...` paths.
 - For visual/mobile verification on the same Wi-Fi, run `pnpm dev --host 0.0.0.0 --port 4321`.
 
-## 6. Commit & Auto-Deploy
+- Install Chromium once with `pnpm exec playwright install chromium` for browser tests. Use `pnpm check:links` after building to review official links. Verify NAS HTTPS shares manually and always retain the official download and peak traffic fallback.
+
+## 6. Commit & Deploy (Only When Explicitly Requested)
+- **Do NOT run `git push` automatically.** Keep changes local for preview until the user explicitly instructs to push or publish.
+- Once the user explicitly approves publishing:
 ```bash
 git add .
 git commit -m "feat: add <concise description>"
 git push origin main
 ```
-Cloudflare Pages automatically builds (`pnpm build` → `dist/`) and publishes to `https://btthblog.pages.dev/` with `CF_PAGES_URL` injected for canonical and `og:image` tags.
+Cloudflare Pages publishes the static `dist/` directory. Canonical URLs and sharing images use `https://btthblog.pages.dev/` unless `SITE_URL` overrides it. Use `pnpm validate` for the build gate.

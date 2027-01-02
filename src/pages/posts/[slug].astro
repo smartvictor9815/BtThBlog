@@ -1,32 +1,31 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { catalog } from '../../utils/content';
+import { render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('posts', ({ data }) => !data.draft);
-  const allSeries = await getCollection('series');
-  const seriesMap = new Map(allSeries.map((s) => [s.data.slug, s]));
-
-  return posts.map((post) => {
-    const series = seriesMap.get(post.data.series);
-    if (!series) {
-      throw new Error(`Post "${post.id}" references missing series "${post.data.series}"`);
-    }
-    const seriesPosts = posts
-      .filter((p) => p.data.series === series.data.slug)
-      .sort((a, b) => a.data.seriesOrder - b.data.seriesOrder);
-
+  const { allPosts, protectedPosts, seriesMap, postsBySeries, protectedPostsBySeries } = await catalog();
+  const publicRoutes = allPosts.map(post => {
+    const candidates = allPosts.filter(item => item.id !== post.id);
+    const related = candidates.map(item => ({
+      item, count: item.data.tags.filter(tag => post.data.tags.includes(tag)).length,
+    })).filter(entry => entry.count > 0).sort((a, b) => b.count - a.count)[0]?.item;
     return {
       params: { slug: post.id },
-      props: { post, series, seriesPosts },
+      props: { post, related, series: seriesMap.get(post.data.series)!, seriesPosts: postsBySeries.get(post.data.series) ?? [] },
     };
   });
+  const protectedRoutes = protectedPosts.map(post => ({
+    params: { slug: post.id },
+    props: { post, related: undefined, series: seriesMap.get(post.data.series)!, seriesPosts: protectedPostsBySeries.get(post.data.series) ?? [] },
+  }));
+  return [...publicRoutes, ...protectedRoutes];
 }
 
-const { post, series, seriesPosts } = Astro.props;
+const { post, related, series, seriesPosts } = Astro.props;
 const { Content, headings } = await render(post);
 ---
 
-<ArticleLayout post={post} series={series} seriesPosts={seriesPosts} headings={headings}>
+<ArticleLayout related={related} post={post} series={series} seriesPosts={seriesPosts} headings={headings}>
   <Content />
 </ArticleLayout>

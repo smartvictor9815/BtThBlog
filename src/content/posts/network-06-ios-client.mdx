@@ -1,0 +1,256 @@
+---
+title: 'iOS 客户端配置指南：小火箭（Shadowrocket）正版获取、订阅分流与防锁机全流程'
+subtitle: 'iPhone / iPad（iOS 15+）通用：主力推荐 $2.99 一次性买断的小火箭 Shadowrocket，配官方全流程界面图拆解外区账号安全红线、订阅与扫码导入、Config 自动分流及进阶防断连设置'
+description: '专注 iOS 主力工具小火箭（Shadowrocket v2.2.94）：配全套 Apple App Store 官方截图手把手演示外区 Apple ID 安全切换红线、正版防山寨识别、导入托管订阅或自建 VLESS Reality 二维码、Global Routing 自动分流、Config 规则与按需连接设置，文末附 Stash、Quantumult X、Loon、sing-box VT 等可选客户端官方入口。'
+publicTitle: 'iOS 客户端配置指南 · 第 07 篇（受保护）'
+publicDescription: '本文档采用 AES-256-GCM 本地加密，仅限受邀读者凭访问口令在浏览器端解密阅读。'
+protected: true
+series: 'network-guide'
+seriesOrder: 7
+pubDate: 2027-01-02
+updatedDate: 2027-01-02
+readingTime: '约 9 分钟'
+estimatedDuration: '约 5 分钟'
+appliesTo: 'iPhone / iPad（iOS 15.0+ / iPadOS）'
+difficulty: '零基础友好'
+tags: ['iOS', 'Shadowrocket', '小火箭', 'Apple ID', '分流规则']
+faq:
+  - q: Q1. 在 App Store 搜索 Shadowrocket 找不到，或出现大量高价订阅 App？
+    reason: 中国大陆区 App Store 已下架相关应用，搜索结果中出现的付费订阅软件均为仿冒山寨应用。
+    solution: 请切换到美区或港区 Apple ID 登录蓝色「App Store」搜索下载，认准开发者为 Shadow Launch Technology Limited（$2.99 一次性买断）。
+    accent: rose
+    target: 步骤 01
+  - q: Q2. 添加订阅链接后节点列表为空，或扫码导入提示不支持？
+    reason: 添加时 Type 未切到 Subscribe，或订阅链接混入了多余空格/被旧节点代理拦截；二维码非标准节点链接。
+    solution: 按步骤 02 确认 Type 选为 Subscribe 并完整粘贴 URL，若使用托管订阅请确保在本地网络下更新；自建节点请确认导出的是标准 vless:// 二维码。
+    accent: amber
+    target: 步骤 02
+  - q: Q3. 开启小火箭连接后，国内微信、淘宝或高德地图明显变慢？
+    reason: 首页「Global Routing（全局路由）」误选为了「Proxy（代理）」，导致所有国内流量都绕了一圈海外节点。
+    solution: 按步骤 03 将首页中部的「Global Routing」切回「Config（配置）」，即可实现国内直连、海外自动走代理。
+    accent: sky
+    target: 步骤 03
+  - q: Q4. 锁屏待机一段时间后断开，或部分网页打不开/测速不准？
+    reason: 开启了与代理路由冲突的「iCloud 专用代理」，或 iOS 切网（Wi-Fi ↔ 5G）导致旧长连接停滞。
+    solution: 关闭系统「设置 → iCloud → 专用代理」；在小火箭「Settings」按需开启 On Demand 或将 Test Method 切为 CONNECT 验证真实可用性。
+    accent: emerald
+    target: 步骤 05
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+import Figure from '../../components/Figure.astro';
+
+在 iPhone 与 iPad 上，如果追求**省电稳定、一次性买断无订阅费、原生通吃托管订阅与自建 `VLESS Reality` 节点**，本篇主力只推荐一款口碑常青树：**`Shadowrocket`（俗称「小火箭」）**。下面配齐 **6 张 Apple App Store 官方界面截图**，从外区账号防锁机红线、正版核对、订阅与扫码导入、全局路由分流讲到设置优化与冲突排查；文末也附上 `Stash`、`Quantumult X`、`Loon`、`sing-box VT` 等备选官方链接。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '为什么主力只推小火箭',
+      lines: [
+        '原生通吃 JMS Base64 与 vless://',
+        '后台极度省电，扫码即用零门槛',
+        '支持 Config 自动分流与按需连接',
+      ],
+    },
+    {
+      num: '02',
+      title: '正版信息核对',
+      lines: [
+        '当前版本 v2.2.94（支持 iOS 15.0+）',
+        '美区 $2.99 一次性买断无续费',
+        '认准 Shadow Launch Technology Ltd.',
+      ],
+    },
+    {
+      num: '03',
+      title: '账号安全第一铁律',
+      lines: [
+        '只在桌面蓝色 App Store 内切号',
+        '严禁在系统 iCloud 登录共享外区号',
+        '下载完毕立刻切回自己常用账号',
+      ],
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 01" tone="indigo" />
+
+## 外区 App Store 安全切换与正版识别（防锁机红线）
+
+中国大陆区 App Store 已下架全部同类工具，下载前需要准备一个**美区、港区或台区 Apple ID**（最安全方式：自行注册个人独享外区 Apple ID，再通过苹果官方礼品卡充值买断）。
+
+<CopyBox
+  title="Shadowrocket 美区 App Store 官方正版入口"
+  subtitle="仅需 $2.99 一次性买断；凡是标着「免费下载 + 每周/每月高价续费」的同类图标均为山寨假冒 App"
+  items={[
+    {
+      label: 'Shadowrocket 官方 App Store 链接（id932747118）',
+      value: 'https://apps.apple.com/us/app/shadowrocket/id932747118',
+      href: 'https://apps.apple.com/us/app/shadowrocket/id932747118',
+    },
+  ]}
+/>
+
+### 安全切号下载 4 步流程
+
+1. 打开桌面**蓝色「App Store」应用**（**不是**系统灰色的「设置」图标！）；
+2. 点击右上角个人头像，一直滑到页面最底部点击 **「退出登录」**；
+3. 登录美区/港区 Apple ID，点击上方正版链接或搜索 `Shadowrocket`，**确认开发者为 `Shadow Launch Technology Limited`** 且价格为 **`$2.99` 买断**，完成下载；
+4. 安装完毕后，立刻在 App Store 右上角退出外区账号，重新登录回你自己的国区 Apple ID（已下载 App 正常可用）。
+
+<Callout type="danger" title="防锁机最高红线：千万不要在系统「设置 → iCloud」登录他人外区号！">
+  如果你使用的是朋友借用或非本人注册的外区 ID，<strong>绝对禁止进入「系统设置 → 顶部 Apple 账户（iCloud）」里登录</strong>！否则对方不仅能看到你同步的照片和通讯录，还能通过「查找我的 iPhone」直接远程锁机勒索。牢记：<strong>只在蓝色 App Store 内切换！</strong>
+</Callout>
+
+<StepBadge label="步骤 02" />
+
+## 导入托管订阅或自建节点（订阅 / 扫码 / 剪贴板）
+
+打开 `Shadowrocket`，主界面（`Home`）非常简洁：左上角是**扫码图标**，右上角是 **`+` 添加按钮**，中部是**总开关 / Global Routing（全局路由） / Connectivity Test（连通性测试）**。
+
+### 方式 A：批量导入托管订阅（推荐 · 适配第 02 篇 JMS 订阅）
+
+1. 点击主界面右上角 **`+`** 进入 `Add Server` 页面；
+2. 点击第一行 **`Type`**，在类型列表中选择 **`Subscribe`**（注意不要选默认的 Shadowsocks！）；
+3. 在 **`URL`** 栏粘贴你的 `Subscription URL`（详见第 02 篇 <PostLink slug="network-01-vps-service-selection" />）；
+4. 在 **`Remark`** 栏填写备注（例如 `JMS`），点击右上角 **`Done / Save`**，小火箭会自动拉取全部节点回到首页列表中。
+
+### 方式 B：导入单个自建节点（适配第 03 篇 VLESS Reality 节点）
+
+- **屏幕扫码（最直观）**：直接点首页**左上角扫码图标**（或在 `Add Server` 页面底部点 **`Scan QR Code`**），扫描第 03 篇（<PostLink slug="network-02-self-hosted-vps" />）中 `3x-ui` 后台生成的二维码；
+- **剪贴板自动识别**：复制以 `vless://`（或 `vmess://` / `ss://`）开头的链接后切换回小火箭，软件会自动弹窗询问是否添加。
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 my-6">
+<Figure
+  src="/images/net-guide/p06-01.webp"
+  alt="Shadowrocket 主界面 Home 官方截图，标出左上角扫码、右上角加号、连接总开关、Global Routing 与 Connectivity Test"
+  caption="官方截图（来源：Apple App Store 美区）：主界面一目了然——左上扫码、右上 + 号、中部 Global Routing 默认选 Config，点底部可切至 Config / Data / Settings。"
+  width={799}
+  height={1420}
+  eager
+/>
+<Figure
+  src="/images/net-guide/p06-02.webp"
+  alt="Shadowrocket Add Server 添加节点页面官方截图，显示 Type 切换与底部 Scan QR Code 扫码入口"
+  caption="官方截图（来源：Apple App Store 美区）：点右上角 + 号进入 Add Server，切换顶部 Type 即可添加订阅或单节点（早期界面截图，新版已原生支持 VLESS / REALITY）。"
+  width={799}
+  height={1420}
+/>
+</div>
+
+<Figure
+  src="/images/net-guide/p06-03.webp"
+  alt="Shadowrocket Type 类型选择列表官方截图，明确标示第 3 项 Subscribe 订阅类型"
+  caption="官方截图（来源：Apple App Store 美区）：导入托管订阅链接时，务必先把 Type 切换为第 3 项「Subscribe」，否则无法批量拉取节点（新版列表还额外包含 VLESS / Hysteria2 等协议）。"
+  width={799}
+  height={1420}
+/>
+
+<Callout type="danger" title="防盗流量铁律：严禁将订阅丢进公共在线转换网站">
+  <code>Shadowrocket</code> 原生直接解析 JMS Base64 订阅与 <code>vless://</code> 协议。切勿把第 02 篇获得的 <code>getsub.php</code> 链接粘贴给未知在线转换站点，避免流量被后台明文记录盗刷。
+</Callout>
+
+<StepBadge label="步骤 03" />
+
+## 全局路由分流（`Config`）、连通性测试与一键连接
+
+导入节点后，切勿直接盲开代理，先确认路由模式并测速挑选最快节点：
+
+### 四种 `Global Routing`（全局路由）模式怎么选？
+
+| 路由模式 | 流量走向 | 适用场景建议 |
+| :--- | :--- | :--- |
+| **`Config`（配置 · 首选）** | 根据内置 `default.conf` 自动判断，国内 App 直连、海外走节点 | **日常常开**：省流量，微信、淘宝、高德地图速度不受影响 |
+| **`Proxy`（代理 / 全局）** | 手机上所有 App 流量强制走海外节点 | 仅在个别海外网站未被规则收录时临时排查使用 |
+| **`Direct`（直连）** | 全部流量直接本地出口，仅用于调试 | 暂时不想走代理但不想移除 VPN 图标时切换 |
+| **`Scene`（场景）** | 根据当前连接的 Wi-Fi 名称自动切换不同模式 | 适合家里已挂软路由想自动直连、出门切 5G 自动开代理的进阶用户 |
+
+### 测速并开启连接
+
+1. 在首页点击 **`Connectivity Test`（连通性测试）**，等节点右侧刷新出绿色毫秒数值（数值越小越快）；
+2. 点击选择一个延迟低、状态稳定的节点（如 `s3` / `s4` 或自建节点，左侧出现小圆点代表已选中）；
+3. 打开顶部连接总开关，首次弹窗提示添加 VPN 配置时点击 **`Allow（允许）`** 并通过 Face ID / 锁屏密码验证，状态栏出现 `VPN` 标识即大功告成。
+
+<StepBadge label="步骤 04" />
+
+## 进阶优化：`Config` 规则、`Data` 备份与 `Settings` 设置
+
+点击底部导航栏右侧的三个标签页，可以把小火箭调校得更好用：
+
+- **`Config`（配置）**：可查看或切换当前生效的规则文件（默认 `default.conf`，橘色圆点为默认配置，右侧蓝勾为正在使用）；也可在此点击 `Test Rule` 测试某个域名到底走了直连还是代理，或导入自己信任的远程分流规则。
+- **`Data`（数据）**：支持 **iCloud 云端备份节点与配置文件**（**仅限本人独享 Apple ID 时开启**），并提供 `Statistics` 流量统计与 `Proxy / DNS` 实时请求日志，排查哪个域名没连上非常方便。
+- **`Settings`（设置）**：
+  - **`Language`**：可在此手动切换为简体中文界面；
+  - **`Test Method`**：默认 `TCP`，若想更准确检测实际网页可用性可切换为 **`CONNECT`**；
+  - **`On Demand`（按需连接）**：按 Wi-Fi 或蜂窝网络策略自动保持或切换连接，锁屏唤醒更省心；
+  - **`Subscription`（订阅设置）**：建议打开 **「打开时更新」**，服务商更换 IP 后每次开软件自动同步。
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 my-6">
+<Figure
+  src="/images/net-guide/p06-04.webp"
+  alt="Shadowrocket Config Files 配置管理页面官方截图，显示 default.conf 与 Test Rule 规则测试入口"
+  caption="官方截图（来源：Apple App Store 美区）：Config 页管理分流规则文件，橘点代表默认、蓝勾代表当前生效，Test Rule 可一键排查域名命中了哪条规则。"
+  width={799}
+  height={1420}
+/>
+<Figure
+  src="/images/net-guide/p06-05.webp"
+  alt="Shadowrocket Data 数据页面官方截图，包含 iCloud 备份、导入导出节点、Statistics 流量统计与 Proxy/DNS 日志"
+  caption="官方截图（来源：Apple App Store 美区）：Data 页提供流量统计、Proxy/DNS 实时请求日志与配置备份（仅在本人独享 Apple ID 下使用 iCloud 备份）。"
+  width={799}
+  height={1420}
+/>
+</div>
+
+<Figure
+  src="/images/net-guide/p06-06.webp"
+  alt="Shadowrocket Settings 设置页面官方截图，展示 Language 语言切换、Test Method 测速方式与 On Demand 按需连接"
+  caption="官方截图（来源：Apple App Store 美区）：在 Settings 页可切换中文界面、把 Test Method 改为更贴近真实体验的 CONNECT，以及配置 On Demand 按需连接策略。"
+  width={799}
+  height={1420}
+/>
+
+<StepBadge label="步骤 05" tone="emerald" />
+
+## iOS 常见冲突排查（`iCloud 专用代理` / 切网断流 / 测速异常）
+
+<Callout type="warning" title="iOS 三大高频暗坑快速恢复">
+  <p><strong>1. 与「iCloud 专用代理」冲突导致网页打不开：</strong>订阅了 iCloud+ 的用户若同时开启苹果 Private Relay，会与小火箭分流或登录验证冲突。前往 <strong>「设置 → 个人姓名 → iCloud → 专用代理」</strong> 关闭即可。</p>
+  <p><strong>2. 出门 Wi-Fi 切换 5G 后短暂断流：</strong>底层网卡切换可能让旧长连接卡住几秒，在小火箭顶部开关「关一次再开一次」立即恢复。</p>
+  <p><strong>3. 测速显示绿字延迟但打不开页面：</strong>默认的 <code>TCP</code> 测速只测端口握手通不通，遇到协议或认证异常时请在 <code>Settings → Test Method</code> 切到 <code>CONNECT</code> 重测。</p>
+</Callout>
+
+<StepBadge label="备选方案" />
+
+## 其他可选 iOS 客户端（按需拓展）
+
+如果未来你想尝试 Clash YAML 规则体系、强脚本重写生态或免费开源官方客户端，也可以在非国区 App Store 选用以下正版工具：
+
+| 客户端名称 | 核心特点与适用场景 | 收费模式 | 官方正版链接 |
+| :--- | :--- | :--- | :--- |
+| **Stash** | 完整兼容 Clash / Mihomo YAML 规则，支持与 Mac 端 iCloud 同步 | 买断付费 | [apps.apple.com/us/app/stash-rule-based-proxy/id1596063349](https://apps.apple.com/us/app/stash-rule-based-proxy/id1596063349) |
+| **Quantumult X（圈 X）** | 策略组与重写脚本生态极其丰富，深受进阶用户喜爱 | 买断付费 | [apps.apple.com/us/app/quantumult-x/id1443988620](https://apps.apple.com/us/app/quantumult-x/id1443988620) |
+| **Loon** | 界面现代，拥有活跃的可视化插件市场与精细分流能力 | 买断付费 | [apps.apple.com/us/app/loon/id1373567447](https://apps.apple.com/us/app/loon/id1373567447) |
+| **sing-box VT** | `sing-box` 官方开源客户端，协议最全，适合熟悉 JSON 配置的开发者 | 开源免费 | [apps.apple.com/us/app/sing-box-vt/id6673731168](https://apps.apple.com/us/app/sing-box-vt/id6673731168) |
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+<FaqGrid items={frontmatter.faq} />
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **Shadowrocket 美区 App Store 正版页（本篇主力推荐）**：[apps.apple.com/us/app/shadowrocket/id932747118](https://apps.apple.com/us/app/shadowrocket/id932747118)
+- **Stash 美区 App Store 正版页（备选）**：[apps.apple.com/us/app/stash-rule-based-proxy/id1596063349](https://apps.apple.com/us/app/stash-rule-based-proxy/id1596063349)
+- **Quantumult X 美区 App Store 正版页（备选）**：[apps.apple.com/us/app/quantumult-x/id1443988620](https://apps.apple.com/us/app/quantumult-x/id1443988620)
+- **Loon 美区 App Store 正版页（备选）**：[apps.apple.com/us/app/loon/id1373567447](https://apps.apple.com/us/app/loon/id1373567447)
+- **sing-box VT 美区 App Store 官方页（备选）**：[apps.apple.com/us/app/sing-box-vt/id6673731168](https://apps.apple.com/us/app/sing-box-vt/id6673731168)

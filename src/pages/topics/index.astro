@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { catalog } from '../../utils/content';
+import { withBase } from '../../utils/url';
+
+const { allPosts } = await catalog();
+const tags = [...new Set(allPosts.flatMap(post => post.data.tags))];
+---
+<BaseLayout title="主题索引" description="按软件和使用场景查找专辑中的全部指南。">
+  <section class="mx-auto max-w-4xl px-4 py-10 sm:px-8 sm:py-16">
+    <h1 class="text-3xl font-bold">主题索引</h1>
+    <nav class="mt-6 flex flex-wrap gap-2" aria-label="筛选主题">
+      {['', ...tags].map(tag => <a data-tag={tag} href={withBase('/topics/' + (tag ? '?tag=' + encodeURIComponent(tag) : ''))}
+        class="rounded-lg bg-[var(--bg-subtle)] px-3 py-2 text-sm aria-[current=true]:bg-[var(--accent-soft)] aria-[current=true]:text-[var(--accent)]">{tag || '全部'}</a>)}
+    </nav>
+    <ul class="mt-6 divide-y divide-[var(--border-subtle)]">
+      {allPosts.map(({id, data}) => (
+        <li data-tags={JSON.stringify(data.tags)}>
+          <a class="group block py-5" href={withBase('/posts/' + id + '/')}>
+            <h2 class="text-lg font-semibold group-hover:text-[var(--accent)]">{data.title}</h2>
+            <p class="mt-2 text-sm text-[var(--text-secondary)]">{data.description}</p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</BaseLayout>
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-tag]')];
+  function applyTag() {
+    const value = new URLSearchParams(location.search).get('tag');
+    const tag = links.find(a => a.dataset.tag === value)?.dataset.tag ?? '';
+    links.forEach(a => a.setAttribute('aria-current', String(a.dataset.tag === tag)));
+    document.querySelectorAll<HTMLElement>('[data-tags]').forEach(row => {
+      row.hidden = !!tag && !JSON.parse(row.dataset.tags!).includes(tag);
+    });
+  }
+  links.forEach(a => a.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    history.pushState(null, '', a.href);
+    applyTag();
+  }));
+  window.addEventListener('popstate', applyTag);
+  applyTag();
+</script>

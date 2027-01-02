@@ -19,3 +19,7 @@ pnpm-debug.log*
 # macOS
 .DS_Store
 *.textClipping
+
+# Browser checks
+test-results/
+playwright-report/

@@ -23,7 +23,7 @@ import { withBase } from '../utils/url';
             {SITE.author}
           </h3>
           <span
-            class="inline-flex items-center rounded-full bg-[#D9381E]/10 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#D9381E] dark:bg-[#D9381E]/20 dark:text-[#ff7a64]"
+            class="inline-flex items-center rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#D9381E] dark:bg-[#D9381E]/20 dark:text-[#ff7a64]"
           >
             小红书号 {SITE.xhs.id}
           </span>
@@ -51,38 +51,15 @@ import { withBase } from '../utils/url';
 
       <button
         type="button"
-        data-copy-xhs={SITE.xhs.id}
+        data-copy-value={SITE.xhs.id}
         class="js-copy-xhs inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[#D9381E] hover:text-[#D9381E] dark:hover:text-[#ff7a64] cursor-pointer"
       >
         <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
           <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
         </svg>
-        <span class="js-copy-xhs-label tabular-nums">复制小红书号</span>
+        <span data-copy-label class="tabular-nums">复制小红书号</span>
       </button>
     </div>
   </div>
 </section>
-
-<script is:inline>
-  if (!window.__btthXhsCopyBound) {
-    window.__btthXhsCopyBound = true;
-    document.addEventListener('click', async (event) => {
-      const btn = event.target.closest('.js-copy-xhs');
-      if (!btn) return;
-      const value = btn.getAttribute('data-copy-xhs');
-      const label = btn.querySelector('.js-copy-xhs-label');
-      if (!value || !label) return;
-      const original = label.textContent;
-      try {
-        await window.__btthCopyText(value);
-        label.textContent = '已复制账号 ✓';
-        setTimeout(() => {
-          label.textContent = original;
-        }, 2000);
-      } catch {
-        label.textContent = value;
-      }
-    });
-  }
-</script>

@@ -17,7 +17,7 @@
   --border-strong: #d4d1c9;
   --text-primary: #16181d;
   --text-secondary: #444955;
-  --text-muted: #6c7280;
+  --text-muted: #606774;
   --accent: #0369a1;
   --accent-hover: #075985;
   --accent-soft: rgba(3, 105, 161, 0.09);
@@ -143,7 +143,7 @@ h1, h2, h3 {
   color: var(--text-primary);
 }
 
-.article-prose p {
+.article-prose > p {
   margin-top: 0.75rem;
   margin-bottom: 0.95rem;
   color: var(--text-secondary);
@@ -276,3 +276,69 @@ dialog.lightbox-dialog[open] {
     transform: scale(1);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  dialog.lightbox-dialog[open] { animation: none; }
+  .surface-card-interactive:hover { transform: none; }
+}
+dialog[open] { overscroll-behavior: contain; }
+body:has(dialog[open]) { overflow: hidden; }
+.article-prose { overflow-wrap: anywhere; }
+[data-toc-link][aria-current="location"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.article-prose .step-heading { scroll-margin-top: 5.3rem; }
+.article-prose .step-heading + h2 { scroll-margin-top: 8rem; }
+@media (max-width: 63.99rem) {
+  body:has(#mobile-tools) footer { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  #mobile-tools { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 47.99rem) {
+  .article-prose table.comparison { overflow: visible; border: 0; }
+  .comparison thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .comparison tbody, .comparison tr { display: block; }
+  .comparison tr {
+    margin-block: 1rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: .75rem;
+    overflow: hidden;
+  }
+  .article-prose .comparison tbody td {
+    display: block;
+    padding: .75rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .article-prose .comparison td:first-child { background: var(--bg-subtle); }
+  .article-prose .comparison tbody td:last-child { border-bottom: 0; }
+  .comparison td:not(:first-child)::before {
+    display: block;
+    content: attr(data-column);
+    font-size: .8rem;
+    font-weight: 650;
+    color: var(--accent);
+    margin-bottom: .2rem;
+  }
+}
+
+[data-adjacent] a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 .625rem;
+  border-radius: .5rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+[data-adjacent] a[href]:hover { background: var(--accent-soft); }
+[data-adjacent] a[aria-disabled] { color: var(--text-muted); font-weight: 400; }

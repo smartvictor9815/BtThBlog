@@ -1,10 +1,13 @@
 ---
-title: 'MacOS安装Windows 11终极选型指南：VMware Fusion vs Parallels Desktop vs UTM'
+title: 'macOS 安装 Windows 11 终极选型指南：VMware Fusion vs Parallels Desktop vs UTM'
 subtitle: '一文看懂 Apple Silicon Mac（M1–M5）三大主流虚拟机方案的费用、性能、优缺点与硬件配置建议，60 秒选出最适合你的方案'
 description: '面向 Apple Silicon（M1–M5 全系）Mac 用户的 Windows 11 虚拟机选型总览：深度对比 VMware Fusion 26H2（免费）、Parallels Desktop（付费最强体验）与 UTM（免费开源），附 9 大维度对比表、按内存/场景推荐及三篇保姆级安装指南直达入口。'
 series: 'macos-vm-guide'
+tool: '选型'
+goal: '比较三款虚拟机'
 seriesOrder: 1
 pubDate: 2027-01-01
+updatedDate: 2027-01-02
 readingTime: '约 5 分钟'
 estimatedDuration: '1 分钟选型'
 appliesTo: 'Apple Silicon Mac (M1–M5 全系)'
@@ -69,7 +72,7 @@ import PostLink from '../../components/PostLink.astro';
 | 对比维度 | VMware Fusion 26H2 | Parallels Desktop（PD） | UTM |
 | :--- | :--- | :--- | :--- |
 | **价格与授权** | **官方永久免费**（个人/教育/商业） | Standard 约 ¥498/年（买断 ¥748–1,128）；Pro 约 ¥678/年；**学生 5 折**，14 天免费试用 | **官网 / GitHub 完全免费开源**（App Store ¥68 仅作赞助） |
-| **账号注册门槛** | 官网下载需注册 Broadcom 账号（本专辑提供免注册 NAS 备用） | 需注册 Parallels 账号开启试用/授权 | **完全无需注册账号** |
+| **账号注册门槛** | 官网需注册 Broadcom 账号，安装指南另附 NAS 备用下载 | 需注册 Parallels 账号开启试用/授权 | **完全无需注册账号** |
 | **安装上手难度** | 中等（需导入离线 ISO、设虚拟 TPM、3 秒按键引导） | **最简单**（微软授权向导一键全自动下载并装完驱动） | 偏进阶（需手动选 Virtualize、OOBE 跳过联网、装 SPICE 驱动） |
 | **3D 硬件加速** | 支持（日常图形与轻度 3D 足够） | **最强**（DirectX 11 支持与图形流畅度最佳） | **不支持**（仅 2D / 软渲染，不适合 3D 应用） |
 | **融合模式（无缝窗口）** | 窗口 / 全屏为主 | **独家 Coherence 融合模式**（像 Mac 原生 App 一样运行 Win 软件） | 窗口 / 全屏（进阶可用 RDP 远程桌面提升手感） |
@@ -92,7 +95,7 @@ import PostLink from '../../components/PostLink.astro';
    - 追求零成本选 **VMware Fusion**，追求融合模式和开箱体验选 **Parallels Desktop Standard**。
 3. **24 GB+ 内存 Mac（开发/重度生产力）**：
    - 可分配 **8–16 GB 内存 + 6–8 核 CPU**。
-   - 若需要跑 Docker / WSL2 / 大型编译与工程软件：免费派选 **VMware Fusion**（不锁内存核心上限），预算充足选 **Parallels Desktop Pro**。
+   - 若工作依赖 **WSL 2** 或 Windows 内的 Docker，请先核对虚拟化支持。Parallels 在 Apple Silicon 上不支持嵌套虚拟化，升级 Pro 也无法解决。
 
 <Callout type="info" title="老款 Intel 芯片 Mac 说明">
   本专辑指南主要面向 M1–M5 的 Apple Silicon Mac。如果你仍在使用老款 <strong>Intel 芯片 Mac</strong>，除了使用虚拟机运行 <code>x64</code> 版 Windows 外，还可以直接使用 macOS 自带的 <strong>启动转换助理（Boot Camp）</strong> 安装原生双系统，硬件性能零损耗。
@@ -114,13 +117,15 @@ import PostLink from '../../components/PostLink.astro';
 
 选好适合你的方案后，直接点击下方对应教程开始部署（每篇均内置了官方下载链接与嵌入步骤的高频报错解法）：
 
-1. **第 02 篇 · 免费全能首选** → <PostLink slug="macos-install-win11-vmware-fusion-26h2">MacOS安装VMware Fusion操作指南（附 10 张全流程实拍标注截图 + Fusion 免密码直下与官方渠道）</PostLink>
-2. **第 03 篇 · 体验省心天花板** → <PostLink slug="macos-install-win11-parallels-desktop">MacOS安装Parallels Desktop操作指南（含全版本价格表、融合模式、共享桌面避坑与磁盘回收）</PostLink>
-3. **第 04 篇 · 开源极客方案** → <PostLink slug="macos-install-win11-utm">MacOS安装UTM操作指南（含 Virtualize 避坑、SPICE Guest Tools 三连坑解法与 RDP 进阶玩法）</PostLink>
+1. **第 02 篇 · 免费全能首选** → <PostLink slug="macos-install-win11-vmware-fusion-26h2">macOS 安装 VMware Fusion 操作指南（附 9 张实拍标注截图、官网与 HTTPS NAS 备用入口）</PostLink>
+2. **第 03 篇 · 体验省心天花板** → <PostLink slug="macos-install-win11-parallels-desktop">macOS 安装 Parallels Desktop 操作指南（含全版本价格表、融合模式、共享桌面避坑与磁盘回收）</PostLink>
+3. **第 04 篇 · 开源极客方案** → <PostLink slug="macos-install-win11-utm">macOS 安装 UTM 操作指南（含 Virtualize 避坑、SPICE Guest Tools 三连坑解法与 RDP 进阶玩法）</PostLink>
 
 <StepBadge label="官方链接" tone="indigo" />
 
 ## 官方参考链接
+
+- [Parallels 官方说明：Apple Silicon 功能限制](https://kb.parallels.com/en/128914)
 
 - **Broadcom VMware Fusion 官方下载中心**：[support.broadcom.com — VMware Fusion](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Fusion)
 - **Parallels Desktop 官方产品与试用页**：[parallels.com/products/desktop](https://www.parallels.com/products/desktop/)

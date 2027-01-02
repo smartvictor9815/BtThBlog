@@ -1,4 +1,7 @@
 ---
+import { lastEdit, dateText } from '../utils/content';
+import { encryptPayload } from '../utils/crypto';
+import { SITE } from '../config/site';
 import BaseLayout from './BaseLayout.astro';
 import AuthorXhsCard from '../components/AuthorXhsCard.astro';
 import { withBase } from '../utils/url';
@@ -12,26 +15,91 @@ interface Heading {
 
 interface Props {
   post: CollectionEntry<'posts'>;
+  related?: CollectionEntry<'posts'>;
   series: CollectionEntry<'series'>;
   seriesPosts: CollectionEntry<'posts'>[];
   headings: Heading[];
 }
 
-const { post, series, seriesPosts, headings } = Astro.props;
+const { post, related, series, seriesPosts, headings } = Astro.props;
+const isProtectedSeries = Boolean(series.data.protected);
+const isProtected = Boolean(post.data.protected || isProtectedSeries);
 const tocHeadings = headings.filter((h) => h.depth === 2);
 
-const formattedDate = post.data.pubDate.toLocaleDateString('zh-CN', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+const publicSeriesTitle = isProtectedSeries
+  ? (series.data.publicTitle || '受保护技术专辑')
+  : series.data.title;
+const publicSeriesBadge = isProtectedSeries ? '私密专辑' : series.data.badge;
 
-const currentIndex = seriesPosts.findIndex((p) => p.id === post.id);
+const formattedDate = dateText(lastEdit(post));
+const displayTitle = isProtected
+  ? (post.data.publicTitle || '受保护技术文档')
+  : post.data.title;
+const displaySubtitle = isProtected
+  ? (post.data.publicDescription || '本文档采用 AES-256-GCM 本地加密，仅限受邀读者输入访问口令在浏览器端解密阅读。')
+  : post.data.subtitle;
+const displayDescription = isProtected
+  ? (post.data.publicDescription || '本文档采用 AES-256-GCM 本地加密，仅限受邀读者输入访问口令在浏览器端解密阅读。')
+  : post.data.description;
+const image = isProtected ? '/og-cover.png?v=2' : '/og/' + post.id + '.png';
+
+let encryptedJson = '';
+if (isProtected) {
+  const passcode = import.meta.env.BTTH_POST_KEY || process.env.BTTH_POST_KEY;
+  if (!passcode) {
+    throw new Error(`受保护文章 "${post.id}" 需要配置环境变量 BTTH_POST_KEY 才能加密构建`);
+  }
+  const rawHtml = await Astro.slots.render('default');
+  encryptedJson = encryptPayload(
+    JSON.stringify({
+      title: post.data.title,
+      subtitle: post.data.subtitle ?? '',
+      difficulty: post.data.difficulty,
+      appliesTo: post.data.appliesTo ?? '',
+      estimatedDuration: post.data.estimatedDuration ?? '',
+      seriesTitle: series.data.title,
+      seriesBadge: series.data.badge,
+      seriesOrder: post.data.seriesOrder,
+      seriesHref: withBase(`/series/${series.data.slug}/`),
+      seriesPosts: seriesPosts.map((item) => ({
+        id: item.id,
+        seriesOrder: item.data.seriesOrder,
+        title: item.data.title,
+        href: withBase(`/posts/${item.id}/`),
+        isCurrent: item.id === post.id,
+      })),
+      headings: tocHeadings,
+      html: rawHtml,
+    }),
+    passcode
+  );
+}
+
+const absolute = (path: string) => new URL(withBase(path), Astro.site).href;
+const metadata = [
+  {
+    '@context': 'https://schema.org', '@type': 'Article',
+    headline: displayTitle, description: displayDescription,
+    image: absolute(image), mainEntityOfPage: absolute('/posts/' + post.id + '/'),
+    author: { '@type': 'Person', name: SITE.author, url: SITE.xhs.url },
+    datePublished: post.data.pubDate.toISOString(), dateModified: lastEdit(post).toISOString(),
+  },
+  {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      ['首页', '/'], ['专辑广场', '/series/'],
+      [publicSeriesTitle, '/series/' + series.data.slug + '/'],
+      [displayTitle, '/posts/' + post.id + '/'],
+    ].map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: absolute(path) })),
+  },
+];
+const currentIndex = isProtected ? -1 : seriesPosts.findIndex((p) => p.id === post.id);
 const prevPost = currentIndex > 0 ? seriesPosts[currentIndex - 1] : null;
-const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentIndex + 1] : null;
+const nextPost = currentIndex >= 0 && currentIndex < seriesPosts.length - 1 ? seriesPosts[currentIndex + 1] : null;
 ---
 
-<BaseLayout title={post.data.title} description={post.data.description} ogType="article">
+<BaseLayout title={displayTitle} description={displayDescription} ogType="article" ogImage={image} noindex={isProtected}>
+  <script slot="metadata" is:inline type="application/ld+json" set:html={JSON.stringify(metadata).replaceAll('<', '\\u003c')} />
   <!-- Reading Progress Bar -->
   <div class="fixed top-16 left-0 z-30 h-[2px] w-full bg-transparent pointer-events-none">
     <div
@@ -51,49 +119,66 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
         <a href={withBase('/series/')} class="hover:text-[var(--accent)] transition-colors">专辑广场</a>
         <span class="opacity-50">/</span>
         <a
+          id="breadcrumb-series-link"
           href={withBase(`/series/${series.data.slug}/`)}
           class="font-medium text-[var(--accent)] hover:underline"
         >
-          {series.data.title}
+          {publicSeriesTitle}
         </a>
         <span class="opacity-50">/</span>
-        <span class="tabular-nums text-[var(--text-secondary)]">第 {post.data.seriesOrder} 篇</span>
+        <span id="breadcrumb-order" class="tabular-nums text-[var(--text-secondary)]">
+          {isProtected ? '受保护文档' : `第 ${post.data.seriesOrder} 篇`}
+        </span>
       </nav>
 
       <div class="flex flex-wrap items-center gap-2 mb-4">
         <span
+          id="article-series-badge"
           class="inline-flex items-center rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]"
         >
-          {series.data.badge} · {series.data.title}
+          {publicSeriesBadge} · {publicSeriesTitle}
         </span>
         <span
+          id="article-difficulty"
           class="inline-flex items-center rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
         >
-          {post.data.difficulty}
+          {isProtected ? '口令保护' : post.data.difficulty}
         </span>
       </div>
 
       <h1
+        id="article-title"
         class="max-w-4xl text-2xl font-extrabold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl sm:leading-[1.2]"
       >
-        {post.data.title}
+        {displayTitle}
       </h1>
 
       {
-        post.data.subtitle && (
-          <p class="mt-3.5 max-w-3xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">
-            {post.data.subtitle}
+        displaySubtitle && (
+          <p
+            id="article-subtitle"
+            class="mt-3.5 max-w-3xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]"
+          >
+            {displaySubtitle}
           </p>
         )
       }
 
+      {!isProtected && post.data.testedAt && <p class="mt-4 text-sm text-[var(--text-secondary)]">
+        最后实测 {dateText(post.data.testedAt)} · {Object.values(post.data.testedEnvironment ?? {}).join(' / ')}
+      </p>}
+      {!isProtected && (
+        <nav aria-label="文章标签" class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm text-[var(--accent)]">
+          {post.data.tags.map(tag => <a class="hover:underline" href={withBase('/topics/?tag=' + encodeURIComponent(tag))}>#{tag}</a>)}
+        </nav>
+      )}
       <!-- Metadata & Share -->
       <div
         class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-5 text-xs sm:text-[13px] text-[var(--text-muted)]"
       >
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 tabular-nums">
           {
-            post.data.appliesTo && (
+            !isProtected && post.data.appliesTo && (
               <span class="inline-flex items-center gap-1.5">
                 <svg class="h-4 w-4 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                   <rect width="18" height="12" x="3" y="4" rx="2" />
@@ -104,13 +189,35 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
             )
           }
           {
-            post.data.estimatedDuration && (
+            isProtected && (
+              <span id="protected-applies" hidden class="inline-flex items-center gap-1.5">
+                <svg class="h-4 w-4 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="12" x="3" y="4" rx="2" />
+                  <line x1="2" x2="22" y1="20" y2="20" />
+                </svg>
+                <span id="protected-applies-text"></span>
+              </span>
+            )
+          }
+          {
+            !isProtected && post.data.estimatedDuration && (
               <span class="inline-flex items-center gap-1.5">
                 <svg class="h-4 w-4 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="10" />
                   <polyline points="12 6 12 12 16 14" />
                 </svg>
                 <span>操作耗时：{post.data.estimatedDuration}</span>
+              </span>
+            )
+          }
+          {
+            isProtected && (
+              <span id="protected-duration" hidden class="inline-flex items-center gap-1.5">
+                <svg class="h-4 w-4 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span id="protected-duration-text"></span>
               </span>
             )
           }
@@ -125,25 +232,47 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
           </span>
         </div>
 
-        <button
-          type="button"
-          class="js-share-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
-        >
-          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-          </svg>
-          <span class="js-share-label">复制分享链接</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-3">
+          {isProtected && (
+            <button
+              type="button"
+              id="relock-btn"
+              hidden
+              class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              锁定文档
+            </button>
+          )}
+          <button type="button" hidden id="native-share" class="cursor-pointer py-2 text-[var(--accent)]">系统分享</button>
+          <button
+            type="button"
+            class="js-share-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+            </svg>
+            <span data-copy-label>复制整篇链接</span>
+          </button>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- Main Content + Sticky TOC -->
   <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+    <template id="section-copy">
+      <button type="button" class="section-copy inline-flex size-10 items-center justify-center align-middle text-[var(--accent)] cursor-pointer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <path d="m10 13 4-4M8 10l-3 3a4 4 0 0 0 6 6l3-3M16 14l3-3a4 4 0 0 0-6-6l-3 3" />
+        </svg>
+      </button>
+    </template>
+    <div id="share-status" hidden role="status" class="fixed inset-x-0 top-20 z-50 mx-auto w-fit rounded-lg bg-[var(--text-primary)] px-4 py-2 text-sm text-[var(--bg-page)]"></div>
+
     <!-- Mobile Collapsible TOC -->
     {
-      tocHeadings.length > 0 && (
+      !isProtected && tocHeadings.length > 0 && (
         <details id="mobile-toc" class="surface-card mb-7 p-4 lg:hidden">
           <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-[var(--text-primary)]">
             <span class="flex items-center gap-2">
@@ -164,6 +293,7 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
               <li>
                 <a
                   href={`#${h.slug}`}
+                  data-toc-link={h.slug}
                   class="block rounded-lg px-2.5 py-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent)]"
                 >
                   {h.text}
@@ -174,15 +304,100 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
         </details>
       )
     }
+    {
+      isProtected && (
+        <details id="mobile-toc" hidden class="surface-card mb-7 p-4 lg:hidden">
+          <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-[var(--text-primary)]">
+            <span class="flex items-center gap-2">
+              <svg class="h-4 w-4 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="8" x2="21" y1="6" y2="6" />
+                <line x1="8" x2="21" y1="12" y2="12" />
+                <line x1="8" x2="21" y1="18" y2="18" />
+                <line x1="3" x2="3.01" y1="6" y2="6" />
+                <line x1="3" x2="3.01" y1="12" y2="12" />
+                <line x1="3" x2="3.01" y1="18" y2="18" />
+              </svg>
+              <span id="mobile-toc-count" class="tabular-nums">快速目录</span>
+            </span>
+            <span class="text-xs font-normal text-[var(--text-muted)]">展开 / 收起</span>
+          </summary>
+          <ul id="mobile-toc-list" class="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-3 text-sm"></ul>
+        </details>
+      )
+    }
 
     <div class="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_268px]">
       <!-- Article Body -->
       <article class="min-w-0">
-        <div class="surface-card px-5 py-7 sm:px-10 sm:py-11">
-          <div class="article-prose max-w-[72ch]">
-            <slot />
-          </div>
-        </div>
+        {
+          !isProtected ? (
+            <div class="surface-card px-5 py-7 sm:px-10 sm:py-11">
+              <div class="article-prose max-w-[72ch]">
+                <slot />
+              </div>
+            </div>
+          ) : (
+            <>
+              <div id="unlock-gate" class="surface-card px-6 py-9 sm:px-10 sm:py-12">
+                <div class="mx-auto max-w-md">
+                  <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                  </div>
+                  <h2 class="mt-5 text-xl font-bold tracking-tight text-[var(--text-primary)]">
+                    受保护的技术文档
+                  </h2>
+                  <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                    本文档正文已在构建阶段使用 <strong>AES-256-GCM</strong> 加密，静态源码中不包含任何明文内容。请输入作者提供的访问口令在浏览器本地解密阅读。
+                  </p>
+                  <form id="unlock-form" class="mt-6 space-y-4">
+                    <div>
+                      <label for="unlock-passcode" class="block text-xs font-semibold text-[var(--text-muted)]">
+                        访问口令
+                      </label>
+                      <input
+                        id="unlock-passcode"
+                        type="password"
+                        autocomplete="off"
+                        placeholder="请输入访问口令…"
+                        class="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-page)] px-4 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+                      />
+                    </div>
+                    <label class="flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer select-none">
+                      <input
+                        id="unlock-remember"
+                        type="checkbox"
+                        checked
+                        class="h-4 w-4 rounded border-[var(--border-strong)] accent-[#0369a1]"
+                      />
+                      <span>在当前标签页会话中记住解锁状态（关闭页面自动清除）</span>
+                    </label>
+                    <p id="unlock-error" hidden role="alert" class="text-xs font-medium text-rose-600 dark:text-rose-400"></p>
+                    <button
+                      id="unlock-submit"
+                      type="submit"
+                      class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0369a1] dark:bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-600 cursor-pointer disabled:opacity-60"
+                    >
+                      <span>解锁阅读全文</span>
+                    </button>
+                  </form>
+                </div>
+              </div>
+              <div id="protected-prose" hidden class="surface-card px-5 py-7 sm:px-10 sm:py-11">
+                <div class="article-prose max-w-[72ch]"></div>
+              </div>
+              <div id="encrypted-article" hidden data-series={series.data.slug} data-payload={encryptedJson}></div>
+            </>
+          )
+        }
+
+        {related && (
+          <a id="related-guide" class="mt-6 block text-sm text-[var(--accent)] hover:underline" href={withBase('/posts/' + related.id + '/')}>
+            相关指南 · {related.data.title} →
+          </a>
+        )}
 
         <!-- Author Xiaohongshu Card -->
         <AuthorXhsCard />
@@ -193,22 +408,27 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
             <div>
               <h3 class="text-lg font-bold tracking-tight text-[var(--text-primary)]">
                 <a
+                  id="album-footer-title"
                   href={withBase(`/series/${series.data.slug}/`)}
                   class="hover:text-[var(--accent)] transition-colors"
                 >
-                  {series.data.title}
+                  {publicSeriesTitle}
                 </a>
               </h3>
-              <p class="mt-0.5 text-xs text-[var(--text-muted)]">
-                {series.data.badge} · 共 {seriesPosts.length} 篇实战指南
+              <p id="album-footer-meta" class="mt-0.5 text-xs text-[var(--text-muted)]">
+                {isProtected
+                  ? `${publicSeriesBadge} · 解锁后显示完整专辑目录`
+                  : seriesPosts.length > 0
+                    ? `${series.data.badge} · 共 ${seriesPosts.length} 篇公开实战指南`
+                    : `${series.data.badge} · 公开指南持续连载中`}
               </p>
             </div>
             <div class="flex items-center gap-2">
               <button
                 type="button"
-                class="js-share-btn inline-flex items-center gap-1.5 rounded-lg bg-[#0369a1] dark:bg-sky-500 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-400 cursor-pointer"
+                class="js-share-btn inline-flex items-center gap-1.5 rounded-lg bg-[#0369a1] dark:bg-sky-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-700 cursor-pointer"
               >
-                <span class="js-share-label">分享这篇指南</span>
+                <span data-copy-label>分享这篇指南</span>
               </button>
               <a
                 href={withBase(`/series/${series.data.slug}/`)}
@@ -219,38 +439,46 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
             </div>
           </div>
 
-          <ol class="mt-5 space-y-2 border-t border-[var(--border-subtle)] pt-4">
-            {
-              seriesPosts.map((item) => {
-                const isCurrent = item.id === post.id;
-                return (
-                  <li>
-                    <a
-                      href={withBase(`/posts/${item.id}/`)}
-                      class:list={[
-                        'flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors',
-                        isCurrent
-                          ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
-                      ]}
-                    >
-                      <span class="flex min-w-0 items-center gap-2.5">
-                        <span class="font-mono text-xs tabular-nums opacity-70">
-                          {String(item.data.seriesOrder).padStart(2, '0')}
+          {!isProtected && seriesPosts.length > 0 && (
+            <ol class="mt-5 space-y-2 border-t border-[var(--border-subtle)] pt-4">
+              {
+                seriesPosts.map((item) => {
+                  const isCurrent = item.id === post.id;
+                  return (
+                    <li>
+                      <a
+                        href={withBase(`/posts/${item.id}/`)}
+                        class:list={[
+                          'flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors',
+                          isCurrent
+                            ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
+                        ]}
+                      >
+                        <span class="flex min-w-0 items-center gap-2.5">
+                          <span class="font-mono text-xs tabular-nums">
+                            {String(item.data.seriesOrder).padStart(2, '0')}
+                          </span>
+                          <span class="truncate">{item.data.title}</span>
                         </span>
-                        <span class="truncate">{item.data.title}</span>
-                      </span>
-                      {isCurrent && (
-                        <span class="shrink-0 rounded-full bg-[#0369a1] dark:bg-sky-500 px-2.5 py-0.5 text-[11px] font-medium text-white">
-                          当前阅读
-                        </span>
-                      )}
-                    </a>
-                  </li>
-                );
-              })
-            }
-          </ol>
+                        {isCurrent && (
+                          <span class="shrink-0 rounded-full bg-[#0369a1] dark:bg-sky-700 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                            当前阅读
+                          </span>
+                        )}
+                      </a>
+                    </li>
+                  );
+                })
+              }
+            </ol>
+          )}
+          {isProtected && (
+            <>
+              <ol id="protected-album-toc" hidden class="mt-5 space-y-2 border-t border-[var(--border-subtle)] pt-4"></ol>
+              <div id="protected-album-nav" hidden class="mt-5 grid grid-cols-1 gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2"></div>
+            </>
+          )}
 
           {
             (prevPost || nextPost) && (
@@ -289,11 +517,11 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
       <aside class="hidden lg:block">
         <div class="sticky top-24 space-y-4">
           {
-            tocHeadings.length > 0 && (
+            !isProtected && tocHeadings.length > 0 && (
               <div class="surface-card p-5">
-                <p class="mb-3 text-xs font-semibold text-[var(--text-muted)]">本篇步骤导航</p>
+                <p class="mb-3 text-xs font-semibold text-[var(--text-muted)]">本篇目录</p>
                 <nav aria-label="文章目录">
-                  <ul class="space-y-1 text-[13px]" id="desktop-toc">
+                  <ul class="max-h-[calc(100dvh-18rem)] space-y-1 overflow-y-auto text-[13px]" id="desktop-toc">
                     {tocHeadings.map((h) => (
                       <li>
                         <a
@@ -306,6 +534,24 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
                       </li>
                     ))}
                   </ul>
+                </nav>
+                <nav hidden data-adjacent aria-label="章节导航" class="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] pt-3 text-sm">
+                  <a data-direction="-1">上一步</a>
+                  <a data-direction="1">下一步</a>
+                </nav>
+              </div>
+            )
+          }
+          {
+            isProtected && (
+              <div id="desktop-toc-card" hidden class="surface-card p-5">
+                <p class="mb-3 text-xs font-semibold text-[var(--text-muted)]">本篇目录</p>
+                <nav aria-label="文章目录">
+                  <ul class="max-h-[calc(100dvh-18rem)] space-y-1 overflow-y-auto text-[13px]" id="desktop-toc"></ul>
+                </nav>
+                <nav hidden data-adjacent aria-label="章节导航" class="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] pt-3 text-sm">
+                  <a data-direction="-1">上一步</a>
+                  <a data-direction="1">下一步</a>
                 </nav>
               </div>
             )
@@ -326,9 +572,26 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
     </div>
   </div>
 
+  <div id="mobile-tools" hidden class="fixed bottom-5 right-4 z-30 lg:hidden">
+    <div class="surface-card flex items-center gap-1 p-1 text-sm whitespace-nowrap">
+      {(!isProtected && tocHeadings.length > 0) && <button type="button" id="open-sections" class="min-h-11 px-2.5">目录</button>}
+      {isProtected && <button type="button" id="open-sections" hidden class="min-h-11 px-2.5">目录</button>}
+      <nav hidden data-adjacent aria-label="章节导航" class="flex gap-1">
+        <a data-direction="-1">上一步</a>
+        <a data-direction="1">下一步</a>
+      </nav>
+      <button type="button" id="mobile-top" class="min-h-11 px-2.5">回顶部</button>
+    </div>
+  </div>
+  <dialog id="sections" class="surface-card m-auto w-[90vw] max-w-md max-h-[75dvh] p-5 backdrop:bg-black/50" aria-label="快速目录">
+    <div class="mb-3 flex items-center justify-between"><strong>快速目录</strong>
+      <form method="dialog"><button class="px-3 py-2">关闭</button></form>
+    </div>
+    {!isProtected && tocHeadings.map(h => <a data-toc-link={h.slug} class="block rounded-lg px-2 py-3 text-sm" href={'#'+h.slug}>{h.text}</a>)}
+  </dialog>
   <!-- Lightbox Modal -->
   <dialog
-    id="image-lightbox"
+    aria-label="截图预览" id="image-lightbox"
     class="lightbox-dialog fixed inset-0 m-0 h-screen w-screen max-h-none max-w-none bg-transparent p-4 sm:p-8"
   >
     <div class="relative flex max-h-full max-w-6xl flex-col items-center">
@@ -351,102 +614,11 @@ const nextPost = currentIndex < seriesPosts.length - 1 ? seriesPosts[currentInde
     </div>
   </dialog>
 
-  <script is:inline>
-    // 1. Reading progress bar
-    const progressEl = document.getElementById('reading-progress');
-    const updateProgress = () => {
-      const scrollTop = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
-      if (progressEl) progressEl.style.width = `${pct}%`;
-    };
-    window.addEventListener('scroll', updateProgress, { passive: true });
-    updateProgress();
-
-    // 2. Back to top
-    const topBtn = document.getElementById('back-to-top');
-    if (topBtn) {
-      topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
-    }
-
-    // 3. Share link buttons
-    document.querySelectorAll('.js-share-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const label = btn.querySelector('.js-share-label');
-        const original = label ? label.textContent : '';
-        try {
-          await window.__btthCopyText(window.location.href);
-          if (label) label.textContent = '已复制页面链接 ✓';
-          setTimeout(() => {
-            if (label) label.textContent = original;
-          }, 2200);
-        } catch {
-          if (label) label.textContent = '请手动复制地址栏';
-        }
-      });
-    });
-
-    // 3.5 Auto-close mobile TOC after jumping to a section
-    const mobileToc = document.getElementById('mobile-toc');
-    if (mobileToc) {
-      mobileToc.querySelectorAll('a[href^="#"]').forEach((link) => {
-        link.addEventListener('click', () => {
-          mobileToc.removeAttribute('open');
-        });
-      });
-    }
-
-    // 4. Desktop TOC active section highlight
-    const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
-    if (tocLinks.length > 0) {
-      const headingEls = tocLinks
-        .map((a) => document.getElementById(a.getAttribute('data-toc-link') || ''))
-        .filter(Boolean);
-
-      const setActive = (id) => {
-        tocLinks.forEach((link) => {
-          const active = link.getAttribute('data-toc-link') === id;
-          link.classList.toggle('bg-[var(--accent-soft)]', active);
-          link.classList.toggle('text-[var(--accent)]', active);
-          link.classList.toggle('font-semibold', active);
-        });
-      };
-
-      const observer = new IntersectionObserver(
-        (entries) => {
-          const visible = entries.filter((e) => e.isIntersecting);
-          if (visible.length > 0) {
-            setActive(visible[0].target.id);
-          }
-        },
-        { rootMargin: '-90px 0px -65% 0px', threshold: 0.1 }
-      );
-
-      headingEls.forEach((el) => observer.observe(el));
-      if (headingEls[0]) setActive(headingEls[0].id);
-    }
-
-    // 5. Image Lightbox
-    const dialog = document.getElementById('image-lightbox');
-    const lbImg = document.getElementById('lightbox-img');
-    const lbCaption = document.getElementById('lightbox-caption');
-    const lbClose = document.getElementById('lightbox-close');
-
-    document.querySelectorAll('.js-lightbox-trigger').forEach((trigger) => {
-      trigger.addEventListener('click', () => {
-        if (!dialog || !lbImg || !lbCaption) return;
-        lbImg.src = trigger.getAttribute('data-src') || '';
-        lbImg.alt = trigger.getAttribute('data-alt') || '';
-        lbCaption.textContent = trigger.getAttribute('data-caption') || '';
-        dialog.showModal();
-      });
-    });
-
-    if (lbClose && dialog) {
-      lbClose.addEventListener('click', () => dialog.close());
-      dialog.addEventListener('click', (e) => {
-        if (e.target === dialog) dialog.close();
-      });
+  <script>
+    import '../scripts/reading';
+    import '../scripts/lightbox';
+    if (document.getElementById('encrypted-article')) {
+      import('../scripts/unlock');
     }
   </script>
 </BaseLayout>

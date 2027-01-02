@@ -1,6 +1,7 @@
 ---
 interface FaqItem {
   q: string;
+  target: string;
   reason?: string;
   solution?: string;
   bullets?: string[];
@@ -56,6 +57,7 @@ const badgeStyles = {
             </ul>
           )}
         </div>
+        <a class="mt-3 inline-block text-sm" href={'#step-' + item.target.replace(/\s+/g, '-')}>查看{item.target} →</a>
       </div>
     ))
   }

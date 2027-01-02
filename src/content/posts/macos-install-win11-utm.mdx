@@ -1,15 +1,39 @@
 ---
-title: 'MacOS安装UTM操作指南'
+title: 'macOS 安装 UTM 操作指南'
 subtitle: '完全免费开源方案：Apple Silicon 原生虚拟化部署 Windows 11 ARM64、SPICE Guest Tools 一键解决联网/分辨率/共享目录三连坑'
 description: '适用于所有 Apple Silicon Mac（M1–M5 全系芯片）的开源虚拟机 UTM 保姆级实战指南：含官网免费版与 App Store 版区别、Virtualize 与 Emulate 避坑、OOBE 跳过联网、SPICE Guest Tools 驱动安装及本地 RDP 丝滑进阶玩法。'
 series: 'macos-vm-guide'
+tool: 'UTM'
+goal: '使用开源虚拟机'
 seriesOrder: 4
 pubDate: 2027-01-01
+updatedDate: 2027-01-02
 readingTime: '约 7 分钟'
 estimatedDuration: '约 15–20 分钟'
 appliesTo: 'Apple Silicon Mac (M1–M5 全系)'
 difficulty: '进阶实战'
 tags: ['macOS', 'UTM', '开源虚拟机', 'Windows 11 ARM64', 'Apple Silicon']
+faq:
+  - q: Q1. 安装或开机极度卡顿，等半小时进不去系统？
+    reason: 创建虚拟机时误选了「Emulate（模拟）」而非「Virtualize（虚拟化）」。
+    solution: 详见「步骤 01」：删除重建，务必选择 Virtualize（虚拟化）并导入 Windows 11 ARM64 镜像。
+    accent: rose
+    target: 步骤 01
+  - q: Q2. 启动掉进黑底黄字 Shell> 界面？
+    reason: 错过了 3 秒 Press any key 光盘引导提示。
+    solution: 详见「步骤 04」：在 Shell> 后输入 exit 回车 → 进 Boot Manager 选 UEFI QEMU DVD-ROM 回车并连按空格。
+    accent: amber
+    target: 步骤 04
+  - q: Q3. 安装时没网、进桌面后分辨率糊且不能复制粘贴？
+    reason: 原生 Win11 ARM64 镜像不含 UTM 的 VirtIO 网卡与 SPICE 显示驱动。
+    solution: 详见「步骤 05 与步骤 06」：按安装向导完成配置进入桌面，再挂载并运行光驱内的 spice-guest-tools-*.exe 并重启。
+    accent: sky
+    target: 步骤 05
+  - q: Q4. 共享文件夹看不到或窗口操作不够顺滑？
+    reason: 未装 SPICE Guest Tools，或需要更佳的显示与音频转发体验。
+    solution: 详见「进阶玩法」：确认已安装 SPICE 工具并配置共享目录；进阶用户推荐开启 Win11 远程桌面并用 Mac 版 Windows App（RDP）连接。
+    accent: emerald
+    target: 进阶玩法
 ---
 
 import InfoCards from '../../components/InfoCards.astro';
@@ -58,8 +82,8 @@ import PostLink from '../../components/PostLink.astro';
 ### 选型速览：UTM、VMware Fusion 还是 Parallels Desktop？
 
 - **选 UTM（开源免费）**：追求纯开源、不想注册任何厂商账号、需要模拟老旧 x86 系统，且**不需要 3D 图形加速**。
-- **选 VMware Fusion（免费 + 有 3D 加速）**：想要免费但同时拥有更完整的商业级显卡驱动与开箱体验，推荐看专辑第 02 篇 <PostLink slug="macos-install-win11-vmware-fusion-26h2">MacOS安装VMware Fusion操作指南</PostLink>。
-- **选 Parallels Desktop（付费最强集成）**：追求一键自动安装、Coherence 融合模式与最佳外设兼容，推荐看专辑第 03 篇 <PostLink slug="macos-install-win11-parallels-desktop">MacOS安装Parallels Desktop操作指南</PostLink>（完整横向对比见第 01 篇 <PostLink slug="macos-win11-vm-comparison-guide">终极选型指南</PostLink>）。
+- **选 VMware Fusion（免费 + 有 3D 加速）**：想要免费但同时拥有更完整的商业级显卡驱动与开箱体验，推荐看专辑第 02 篇 <PostLink slug="macos-install-win11-vmware-fusion-26h2">macOS 安装 VMware Fusion 操作指南</PostLink>。
+- **选 Parallels Desktop（付费最强集成）**：追求一键自动安装、Coherence 融合模式与最佳外设兼容，推荐看专辑第 03 篇 <PostLink slug="macos-install-win11-parallels-desktop">macOS 安装 Parallels Desktop 操作指南</PostLink>（完整横向对比见第 01 篇 <PostLink slug="macos-win11-vm-comparison-guide">终极选型指南</PostLink>）。
 
 <StepBadge label="准备阶段" tone="indigo" />
 
@@ -165,9 +189,9 @@ import PostLink from '../../components/PostLink.astro';
 
 1. 按向导依次选择「中文(简体，中国)」→「我没有产品密钥」→「Windows 11 专业版」→ 选中未分配磁盘点击下一步开始安装（约 5–10 分钟，自动重启时**不要再按光盘键**）。
 2. 进入首次配置（OOBE）的 **「让我们为你连接到网络」** 页面时，因为原生 Windows 11 ARM64 镜像默认不含 UTM 的 VirtIO 虚拟网卡驱动，这里会显示**无网络连接**。
-3. **推荐最稳妥解法（跳过联网进桌面再一键装驱动）**：
+3. **部分旧版镜像可选的离线安装方式**：
    - 按 **`Fn + Shift + F10`**（外接键盘可试 `Shift + F10`）调出黑色命令提示符窗口；
-   - 输入下方任一命令即可跳过联网（运行 `OOBE\BYPASSNRO` 会自动重启并在联网页出现「我没有 Internet 连接 → 继续执行受限设置」；若最新镜像提示命令无效则改用 `start ms-cxh:localonly`），设置本地用户名与密码进入桌面。
+   - 下方命令只适用于部分旧版镜像。如果系统不支持，请使用安装向导提供的驱动安装和联网选项。
 
 <CommandBox
   title="OOBE 跳过联网创建本地账户命令（在黑框 CMD 中输入）"
@@ -177,7 +201,7 @@ import PostLink from '../../components/PostLink.astro';
       command: 'OOBE\\BYPASSNRO',
     },
     {
-      label: '新版兜底命令（若最新 Win11 镜像提示找不到 bypassnro 时改用此条）',
+      label: '另一种旧版方式（取决于系统版本）',
       command: 'start ms-cxh:localonly',
     },
   ]}
@@ -220,7 +244,10 @@ import PostLink from '../../components/PostLink.astro';
 
 如果觉得 UTM 原生窗口的缩放、声音或触控板滚动不够跟手，社区非常流行一种「曲线救国」方案：
 
-1. 在 Windows 11 专业版里打开 `设置 → 系统 → 远程桌面`，开启 **远程桌面**，并在终端运行 `ipconfig` 记下虚拟机的局域网 IP（通常为 `192.168.x.x`）。
+1. 在 Windows 11 专业版里打开 `设置 → 系统 → 远程桌面`，开启 **远程桌面**，在终端运行下方命令，记下虚拟机的局域网 IP（通常为 `192.168.x.x`）。
+
+   <CommandBox title="查看虚拟机的 IPv4 地址" commands={[{ command: "ipconfig" }]} />
+
 2. 在 Mac App Store 免费下载微软官方的 **Windows App（原 Microsoft Remote Desktop）**，新建连接填入该 IP 与 Windows 本地账户密码。
 3. 通过 RDP 连接后，**高分屏缩放、音频延迟、本地文件夹映射与多指触控体验都会大幅提升**，流畅度直逼商业虚拟机。
 
@@ -239,34 +266,7 @@ import PostLink from '../../components/PostLink.astro';
 
 高频避坑解法已嵌入上方对应步骤，遇到异常可按以下 4 项快速回查：
 
-<FaqGrid
-  items={[
-    {
-      q: 'Q1. 安装或开机极度卡顿，等半小时进不去系统？',
-      reason: '创建虚拟机时误选了「Emulate（模拟）」而非「Virtualize（虚拟化）」。',
-      solution: '详见「步骤 01」：删除重建，务必选择 Virtualize（虚拟化）并导入 Windows 11 ARM64 镜像。',
-      accent: 'rose',
-    },
-    {
-      q: 'Q2. 启动掉进黑底黄字 Shell> 界面？',
-      reason: '错过了 3 秒 Press any key 光盘引导提示。',
-      solution: '详见「步骤 04」：在 Shell> 后输入 exit 回车 → 进 Boot Manager 选 UEFI QEMU DVD-ROM 回车并连按空格。',
-      accent: 'amber',
-    },
-    {
-      q: 'Q3. 安装时没网、进桌面后分辨率糊且不能复制粘贴？',
-      reason: '原生 Win11 ARM64 镜像不含 UTM 的 VirtIO 网卡与 SPICE 显示驱动。',
-      solution: '详见「步骤 05 与步骤 06」：OOBE 先按 Fn + Shift + F10 输入 OOBE\\BYPASSNRO 进桌面，再挂载并运行光驱内的 spice-guest-tools-*.exe 并重启。',
-      accent: 'sky',
-    },
-    {
-      q: 'Q4. 共享文件夹看不到或窗口操作不够顺滑？',
-      reason: '未装 SPICE Guest Tools，或需要更佳的显示与音频转发体验。',
-      solution: '详见「进阶玩法」：确认已安装 SPICE 工具并配置共享目录；进阶用户推荐开启 Win11 远程桌面并用 Mac 版 Windows App（RDP）连接。',
-      accent: 'emerald',
-    },
-  ]}
-/>
+<FaqGrid items={frontmatter.faq} />
 
 <StepBadge label="官方链接" tone="indigo" />
 

@@ -1,0 +1,317 @@
+---
+title: '自建 VPS 节点实战指南：Linux 服务器加固、BBR 加速、3x-ui 与 AI 大模型自动配置'
+subtitle: '拥有完全自主掌控权：海外 VPS 线路与系统选型、SSH 安全加固、开启内核 BBR、部署 3x-ui（VLESS + REALITY）节点，并附 AI 大模型（Claude Code / Gemini CLI / Codex / SSH MCP）安全自动化配置方案'
+description: '面向进阶用户的 Linux VPS 节点自建全流程指南，涵盖线路挑选、Ubuntu/Debian 系统加固、UFW 防火墙、TCP BBR 拥塞控制、3x-ui 部署 VLESS + TCP + REALITY 入站，以及通过本地 AI 大模型与 SSH 密钥实现安全自动化配置与排错。'
+publicTitle: '服务端环境搭建指南 · 第 03 篇（受保护）'
+publicDescription: '本文档采用 AES-256-GCM 本地加密，仅限受邀读者凭访问口令在浏览器端解密阅读。'
+protected: true
+series: 'network-guide'
+seriesOrder: 3
+pubDate: 2027-01-02
+updatedDate: 2027-01-02
+readingTime: '约 12 分钟'
+estimatedDuration: '约 15–25 分钟'
+appliesTo: 'Ubuntu 22.04/24.04 · Debian 12 LTS VPS'
+difficulty: '进阶实战'
+tags: ['自建VPS', 'Linux', '3x-ui', 'VLESS Reality', 'BBR', 'AI 自动化运维']
+faq:
+  - q: Q1. 刚部署好 VLESS Reality 节点，客户端测速却全部超时？
+    reason: 云厂商控制台安全组或服务器本地 UFW 防火墙未放行面板配置的入站端口（如 443），或系统时间误差过大。
+    solution: 同时在 VPS 商家控制台安全组与 UFW 中放行 TCP 443 端口，并用 timedatectl 确认系统已启用 NTP 自动校时。
+    accent: rose
+    target: 步骤 03
+  - q: Q2. 3x-ui 面板安装完成后在浏览器打不开登录页？
+    reason: 未记下安装结束时生成的随机访问端口与随机路径前缀（Web Base Path），或云安全组拦住了面板端口。
+    solution: SSH 执行 x-ui settings 核对真实端口与路径；安全起见建议优先通过 SSH 端口转发本地访问面板，不要长期裸露到公网。
+    accent: amber
+    target: 步骤 03
+  - q: Q3. Reality 节点的 Dest（回落域名）随便填一个网站就行吗？
+    reason: 如果填入不支持 TLS 1.3 / H2、位于国内或距离过远的域名，会导致握手失败或特征异常。
+    solution: 应选择海外大厂、支持 TLS 1.3 + HTTP/2、无重定向且从你的 VPS 访问延迟低（最好在同一机房附近）的干净域名。
+    accent: sky
+    target: 步骤 04
+  - q: Q4. 为什么开启 BBR 后晚高峰依然丢包严重或速度很慢？
+    reason: BBR 只能优化拥塞控制效率，无法改变跨境普通国际线路晚高峰物理拥堵。
+    solution: 优先选购 CN2 GIA / CMIN2 / 9929 等优化线路的 VPS；若不想自行挑线路和维护 IP，可改用第 02 篇托管订阅方案。
+    accent: emerald
+    target: 步骤 02
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import CommandBox from '../../components/CommandBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+import Figure from '../../components/Figure.astro';
+
+如果你希望完全掌握自己的独立 IP、节点协议与流量账单，或者同时需要在服务器上顺便跑 Docker 服务、个人博客与定时脚本，**自建 Linux VPS** 是最具自由度的方案。（如果不想折腾命令行运维，建议直接看专辑第 02 篇 <PostLink slug="network-01-vps-service-selection" /> 使用官方托管订阅；不熟悉整体链路也可先回看第 01 篇 <PostLink slug="network-00-overview-architecture" />。）
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '推荐系统与配置',
+      lines: [
+        'Debian 12 或 Ubuntu 24.04 LTS',
+        '1 vCPU / 1 GB 内存即绰绰有余',
+        '至少 10–20 GB SSD 硬盘空间',
+      ],
+    },
+    {
+      num: '02',
+      title: '主流协议选型',
+      lines: [
+        '3x-ui 面板 + Xray 内核',
+        'VLESS + TCP + REALITY + Vision',
+        '免购买域名、免申请维护 TLS 证书',
+      ],
+    },
+    {
+      num: '03',
+      title: '安全基线原则',
+      lines: [
+        'UFW 防火墙最小端口放行',
+        '面板务必修改强密码与随机路径',
+        '优先 SSH 隧道访问管理后台',
+      ],
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 01" tone="indigo" />
+
+## 海外 VPS 线路选型与新机连通性自检
+
+线路质量远比 CPU 核心数重要。选购海外 VPS 时，优先关注回程路由与机房位置：
+
+| 线路类型 | 晚高峰稳定性 | 典型代表与价位 | 选型建议 |
+| :--- | :--- | :--- | :--- |
+| **CN2 GIA / CMIN2 / 9929** | 极稳，丢包率低 | 搬瓦工、DMIT 等美西精品线 | **主力自建首选**，三网高峰流畅跑满带宽 |
+| **普通国际线（163 / NTT / Cogent）** | 晚高峰易拥堵丢包 | Vultr、DigitalOcean、Oracle 等 | 适合轻度开发查阅资料或配合中转使用 |
+| **亚太直连（香港 / 日本 / 新加坡）** | 延迟极低（30–80 ms） | 各地精品直连机房 | 价格高且流量较少，适合追求极致低延迟场景 |
+
+购买并拿到 VPS 的 **IP 地址、SSH 端口（默认 22）与 root 密码** 后，先在本地电脑终端测试新机是否健康：
+
+<CommandBox
+  title="本地终端 SSH 登录与基础连通性测试（将 x.x.x.x 替换为你的 VPS IP）"
+  commands={[
+    {
+      label: '通过 SSH 登录 Linux VPS（首次连接提示 yes/no 输入 yes 回车）',
+      command: 'ssh root@x.x.x.x -p 22',
+    },
+  ]}
+/>
+
+<Callout type="warning" title="新机开机第一件事：确认 IP 与端口未被运营商阻断">
+  若刚开通的 VPS 在本地直连 <code>ssh root@x.x.x.x</code> 就一直超时，先检查商家控制台防火墙（安全组）是否放行了 22 端口，以及本地网络是否能 ping 通该 IP。确认开通即异常应趁商家允许的退款/免费换 IP 窗口及时工单处理。
+</Callout>
+
+<StepBadge label="步骤 02" />
+
+## Linux 基础安全加固与开启内核 BBR 加速
+
+登录后先更新系统软件包、检查时间同步、配置防火墙，并启用 Linux 内核自带的 **TCP BBR** 拥塞控制算法（可明显改善跨境长链路吞吐效率）：
+
+<CommandBox
+  title="VPS 系统更新、校时检查与开启 TCP BBR"
+  commands={[
+    {
+      label: '① 更新软件源并安装基础工具（curl / ufw / socat）',
+      command: 'apt update && apt upgrade -y && apt install -y curl ufw socat',
+    },
+    {
+      label: '② 检查系统时钟与 NTP 同步状态（误差大将导致 TLS/Reality 握手失败）',
+      command: 'timedatectl status',
+    },
+    {
+      label: '③ 开启 TCP BBR 拥塞控制并立即生效',
+      command: 'echo -e "net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr" >> /etc/sysctl.conf && sysctl -p',
+    },
+    {
+      label: '④ 验证 BBR 是否已启用（输出含 bbr 即成功）',
+      command: 'sysctl net.ipv4.tcp_congestion_control && lsmod | grep bbr',
+    },
+  ]}
+/>
+
+### 启用 UFW 防火墙（务必先放行 SSH 端口！）
+
+<CommandBox
+  title="配置 UFW 最小放行策略（切勿遗漏你的真实 SSH 端口）"
+  commands={[
+    {
+      label: '放行 SSH（若改过端口请把 22 替换掉）与 443 节点端口并启用防火墙',
+      command: 'ufw allow 22/tcp && ufw allow 443/tcp && ufw --force enable && ufw status',
+    },
+  ]}
+/>
+
+<Callout type="danger" title="防失联提醒：开启 UFW 前必须先 allow 当前 SSH 端口">
+  如果你之前改过 SSH 端口（例如 <code>22222</code>），执行 <code>ufw --force enable</code> 前务必先运行 <code>ufw allow 22222/tcp</code>，否则一旦退出当前会话就会被防火墙锁在服务器外面。
+</Callout>
+
+<StepBadge label="步骤 03" />
+
+## 部署 3x-ui 开源管理面板（推荐 SSH 隧道安全访问）
+
+`3x-ui` 是目前社区维护活跃的开源 Xray 可视化面板，原生支持 **VLESS + TCP + REALITY** 一键生成密钥对与二维码导出：
+
+<CommandBox
+  title="安装官方开源 3x-ui 面板（按提示设置强用户名、强密码与随机端口/路径）"
+  commands={[
+    {
+      label: '执行 MHSanaei/3x-ui 官方安装脚本',
+      command: 'bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)',
+    },
+    {
+      label: '随时查看面板端口、访问路径与运行状态',
+      command: 'x-ui settings',
+    },
+  ]}
+/>
+
+安装完成后，终端会打印出类似 `http://IP:随机端口/随机路径/` 的登录信息。**出于最高安全标准，不要在 UFW 或云安全组里长期对公网开放面板管理端口**——推荐直接从自己本地电脑建一条 SSH 隧道访问后台：
+
+<CommandBox
+  title="在本地电脑终端建立 SSH 安全隧道访问 3x-ui（把 20530 替换为面板实际端口）"
+  commands={[
+    {
+      label: '本地映射端口（保持此终端窗口开启，然后在浏览器访问 http://127.0.0.1:20530/你的路径）',
+      command: 'ssh -L 20530:127.0.0.1:20530 root@x.x.x.x -N',
+    },
+  ]}
+/>
+
+<Figure
+  src="/images/net-guide/p02-01.webp"
+  alt="3x-ui 官方管理面板 Overview 总览界面，展示 CPU、内存、实时速率与 Xray 运行状态"
+  caption="官方界面参考（来源：MHSanaei/3x-ui GitHub 仓库）：部署成功后通过 SSH 隧道登录即可看到 Xray 运行状态、资源占用与实时速率曲线。"
+  width={1440}
+  height={880}
+  eager
+/>
+
+<StepBadge label="步骤 04" tone="emerald" />
+
+## 创建 VLESS + TCP + REALITY 入站节点
+
+登录 `3x-ui` 后台后，按以下参数新建一条免域名、免证书的现代主流节点：
+
+1. 点击左侧 **`入站列表（Inbounds） → 添加入站（Add Inbound）`**；
+2. 关键字段对照填写：
+   - **备注（Remark）**：例如 `US-Reality-443`；
+   - **协议（Protocol）**：选择 **`vless`**；
+   - **端口（Port）**：建议 **`443`**（与正常 HTTPS 网站端口一致）；
+   - **传输（Transmission）**：保持 **`tcp`**；
+   - **流控（Flow）**：展开用户列表（Client）将 `Flow` 选为 **`xtls-rprx-vision`**；
+   - **安全（Security）**：切换为 **`reality`**；
+   - **目标网站（Dest / Target）与 SNI（Server Names）**：填入一个海外大厂、支持 **TLS 1.3 + HTTP/2** 且从你的 VPS 访问延迟极低的域名（格式如 `www.example.com:443` 与 `www.example.com`，请提前确认目标支持 TLS 1.3）；
+   - **密钥对（Private/Public Key）**：直接点击下方 **`Get New Cert`** 按钮自动生成；
+   - **uTLS 指纹（Fingerprint）**：选择 **`chrome`** 或 **`safari`**。
+3. 点击 **`创建（Create）`** 保存。
+
+<Figure
+  src="/images/net-guide/p02-02.webp"
+  alt="3x-ui 新建 VLESS 入站（Add Inbound）弹窗界面官方截图"
+  caption="官方界面参考（来源：MHSanaei/3x-ui GitHub 仓库）：在 Basics 页选择 Protocol 为 vless 并填入 Port（建议 443），再切至 Stream / Security 标签页完成 TCP 与 REALITY 参数配置。"
+  width={804}
+  height={930}
+/>
+4. 回到入站列表，展开刚刚创建的行，点击操作栏的 **二维码 / 复制链接图标**，即可拿到以 `vless://` 开头的标准节点分享链接。
+
+<Callout type="info" title="自建节点与客户端互通说明">
+  生成的 <code>vless://</code> 链接可直接导入本专辑所有支持 Xray / Mihomo 内核的主流客户端：第 04 篇 <PostLink slug="network-05-router-openwrt" />、第 05 篇 <PostLink slug="network-03-macos-client" />、第 06 篇 <PostLink slug="network-04-windows-client" />、第 07 篇 <PostLink slug="network-06-ios-client" />、第 08 篇 <PostLink slug="network-07-android-client" />。
+</Callout>
+
+<StepBadge label="步骤 05" tone="indigo" />
+
+## 进阶效率：用 AI 大模型连接 VPS 实现自动化配置
+
+如果你觉得手动复制命令、排查防火墙和看日志太繁琐，现在完全可以让 **AI 大模型通过本机 SSH 密钥连接 VPS**，替你分阶段完成环境体检、系统更新、开启 BBR、`3x-ui` 安装与报错排查——**但必须把高危修改留给人工确认**。
+
+<Figure
+  src="/images/net-guide/p02-03.webp"
+  alt="AI 大模型通过 SSH 自动化配置 VPS 安全工作流，展示密钥免密、本地 AI Agent、结构化提示词、人工审批闸门与本地隧道验收五步流程"
+  caption="AI 自动化运维安全工作流：全程只使用本机 SSH 密钥与别名，拒绝把明文 root 密码或私钥粘贴到公共网页对话；涉及 UFW / sshd 修改必须人工确认。"
+  width={1500}
+  height={500}
+/>
+
+### 前置准备：在本机配置 SSH 密钥免密登录与别名
+
+这一步只需要做一次，做好之后本机终端 AI Agent 只需执行 `ssh my-vps "..."`，全程不会接触或暴露你的 root 密码：
+
+<CommandBox
+  title="本机终端生成 SSH 密钥、上传公钥并写入 ~/.ssh/config 别名（将 x.x.x.x 替换为 VPS IP）"
+  commands={[
+    {
+      label: '① 生成专用 ed25519 密钥对（一路回车即可，或按需设私钥口令）',
+      command: 'ssh-keygen -t ed25519 -C "vps-auto-setup"',
+    },
+    {
+      label: '② 把公钥上传到 VPS（若改过 SSH 端口请把 22 替换为真实端口）',
+      command: 'ssh-copy-id -p 22 root@x.x.x.x',
+    },
+    {
+      label: '③ 写入 SSH 别名配置（把 IP 与端口替换成你的真实信息）',
+      command: 'printf "\\nHost my-vps\\n  HostName x.x.x.x\\n  User root\\n  Port 22\\n  IdentityFile ~/.ssh/id_ed25519\\n" >> ~/.ssh/config && chmod 600 ~/.ssh/config',
+    },
+    {
+      label: '④ 验证免密登录是否正常（不再提示输密码即成功）',
+      command: 'ssh my-vps "uname -a && timedatectl status | head -n 6"',
+    },
+  ]}
+/>
+
+### 方式 A（最推荐）：本地终端 AI Agent 直连配置（Claude Code / Gemini CLI / Codex）
+
+本地终端 AI Agent 可以直接调用你电脑上的 `ssh` 工具，一边查看实时输出、一边按步骤推进，每遇到敏感命令都会停下来请你按确认键：
+
+1. 在已经验证过 `ssh my-vps` 免密正常的**本机终端**启动 `claude`（Claude Code）、`gemini`（Gemini CLI）或 `codex`（Codex CLI）；
+2. **保持工具默认的命令审批模式**，不要为了省事开启免确认全自动执行；
+3. 复制下方结构化安全提示词发送给 AI，让它分 4 阶段带你完成并实时汇报结果。
+
+<CopyBox
+  title="可直接复制给 AI 大模型的 VPS 安全自动化部署提示词"
+  subtitle="已内置分阶段执行、SSH 端口保护、官方脚本核验与隧道访问要求，发送前确认 SSH 别名已是 my-vps"
+  items={[
+    {
+      label: '结构化部署指令（复制粘贴给本地终端 AI Agent）',
+      value: '请通过本机已配好的 SSH 别名 my-vps 帮我分 4 个阶段配置这台 Linux VPS，每完成一个阶段先汇报输出并等我确认再进入下一阶段：阶段 1（只读体检）：执行 uname -a、cat /etc/os-release、df -h、free -h、ss -tlnp 与 timedatectl status，确认系统版本、磁盘内存、当前 SSH 实际端口与 NTP 状态。阶段 2（基础加固与 BBR）：更新软件包并安装 curl/ufw/socat；开启 TCP BBR 并验证；在执行 ufw --force enable 之前，必须先明确展示你打算放行的真实 SSH 端口和 443/tcp，等待我人工确认后再启用。阶段 3（部署 3x-ui）：仅使用官方仓库 https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh 安装；安装完成后执行 x-ui settings 汇报面板端口与路径，但绝对不要在 UFW 中对公网放行面板管理端口。阶段 4（验收输出）：核对 BBR、UFW 与 x-ui 服务状态，并给我一条可在本地电脑执行的 ssh -L 安全隧道访问命令。全程严禁修改 sshd_config 或关闭 SSH 密钥认证，也不要输出任何私钥内容。',
+      mono: false,
+    },
+  ]}
+/>
+
+### 方式 B：图形客户端通过 SSH MCP 接入 / 纯网页版大模型协作
+
+- **图形端 AI 客户端（Claude Desktop / Cursor 等）**：可在本地 MCP 配置中接入社区开源的 **SSH MCP Server**，仅授权其使用 `~/.ssh/id_ed25519` 连接 `my-vps` 这台受控主机，避免挂载生产环境或高权限凭据。
+- **纯网页版大模型（ChatGPT / Claude / Gemini 网页端）**：网页端无法直接发起 SSH 连接。最安全的用法是把**脱敏后的报错日志**（删掉真实 IP、域名、UUID 与随机路径）贴给大模型，让它每次只生成**单步排查命令**，再由你自己在终端核对后执行。
+
+<Callout type="danger" title="AI 自动化配置 VPS 的三条安全铁律">
+  <strong>① 绝不泄露凭据</strong>：严禁把 VPS 的 <code>root</code> 密码、<code>~/.ssh/id_ed25519</code> 私钥文件或完整的 <code>vless://</code> / <code>getsub.php</code> 凭证直接粘贴进公共网页对话。
+  <br />
+  <strong>② 高危命令必须人工审批</strong>：遇到 <code>ufw</code> 防火墙开关、<code>iptables / nftables</code>、<code>sshd_config</code> 或服务重启指令时，务必肉眼确认「真实 SSH 端口已放行」再放行执行，防止 AI 误操作把你自己锁在服务器外。
+  <br />
+  <strong>③ 核验安装脚本来源</strong>：仅放行官方仓库域名（如 <code>raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh</code>），切勿让 AI 运行来路不明的第三方短链脚本。
+</Callout>
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+<FaqGrid items={frontmatter.faq} />
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **3x-ui 官方开源仓库（MHSanaei/3x-ui）**：[github.com/MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui)
+- **Xray-core 官方开源仓库与 REALITY 文档**：[github.com/XTLS/Xray-core](https://github.com/XTLS/Xray-core)
+- **Debian 官方下载与发行说明**：[www.debian.org](https://www.debian.org/)
+- **Ubuntu Server LTS 官方文档**：[ubuntu.com/server/docs](https://ubuntu.com/server/docs)
+- **Claude Code 官方文档（Anthropic）**：[docs.anthropic.com/en/docs/claude-code/overview](https://docs.anthropic.com/en/docs/claude-code/overview)
+- **Gemini CLI 官方开源仓库（Google）**：[github.com/google-gemini/gemini-cli](https://github.com/google-gemini/gemini-cli)
+- **Model Context Protocol（MCP）官方文档**：[modelcontextprotocol.io](https://modelcontextprotocol.io/)

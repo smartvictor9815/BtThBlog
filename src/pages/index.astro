@@ -1,66 +1,80 @@
 ---
-import { getCollection } from 'astro:content';
+import { catalog, dateText, lastEdit } from '../utils/content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import AuthorXhsCard from '../components/AuthorXhsCard.astro';
 import SeriesCard from '../components/SeriesCard.astro';
 import { withBase } from '../utils/url';
 
-const allSeries = (await getCollection('series')).sort((a, b) => a.data.order - b.data.order);
-const allPosts = (await getCollection('posts', ({ data }) => !data.draft)).sort((a, b) => {
-  const dateDiff = b.data.pubDate.valueOf() - a.data.pubDate.valueOf();
-  if (dateDiff !== 0) return dateDiff;
-  return a.data.seriesOrder - b.data.seriesOrder;
-});
-
-const postsBySeries = new Map<string, typeof allPosts>();
-for (const post of allPosts) {
-  const list = postsBySeries.get(post.data.series) || [];
-  list.push(post);
-  postsBySeries.set(post.data.series, list);
-}
-
-const seriesMap = new Map(allSeries.map((s) => [s.data.slug, s]));
+const { allSeries, allPosts, postsBySeries, seriesMap } = await catalog();
 const isSingleSeries = allSeries.length === 1;
 ---
 
 <BaseLayout title="坂田探花 · 专辑志">
   <!-- Editorial Hero -->
   <section class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-    <div class="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-      <div class="max-w-3xl">
-        <h1
-          class="text-3xl font-extrabold tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl sm:leading-[1.15]"
-        >
-          把踩过的坑，整理成<br class="hidden sm:inline" />
-          <span class="text-[var(--accent)]">拿来就能用</span>的实战专辑
-        </h1>
-
-        <p class="mt-5 text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">
-          这里是<strong>坂田探花 · 专辑志（BtThBlog）</strong>。比起零散的碎片笔记，我更喜欢把同一主题的软件部署、设备折腾与效率方案系统梳理成图文专辑——附实拍标注、避坑提醒与一键复制资源，方便自己沉淀，也方便一条链接发给需要的朋友。
-        </p>
-
-        <div class="mt-8 flex flex-wrap items-center gap-3">
-          {
-            allPosts[0] && (
-              <a
-                href={withBase(`/posts/${allPosts[0].id}/`)}
-                class="inline-flex items-center gap-2 rounded-xl bg-[#0369a1] dark:bg-sky-500 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-400"
-              >
-                <span>阅读最新指南</span>
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M5 12h14" />
-                  <path d="m12 5 7 7-7 7" />
-                </svg>
-              </a>
-            )
-          }
-          <a
-            href={withBase('/series/')}
-            class="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] tabular-nums"
+    <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <div class="grid items-center gap-9 lg:grid-cols-[1.3fr_1fr] lg:gap-16">
+        <div class="max-w-3xl">
+          <h1
+            class="text-[clamp(1.55rem,7.8vw,1.875rem)] leading-tight font-extrabold tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl sm:leading-[1.15]"
           >
-            浏览全部专辑（{allSeries.length}）
-          </a>
+            把踩过的坑，整理成<br />
+            <span class="text-[var(--accent)]">拿来就能用</span>的实战专辑
+          </h1>
+
+          <p class="mt-5 text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">
+            从 Mac 上安装 Windows 到日常效率工具，按步骤跟着做。每个专辑收录选型建议、图文教程和常见问题解法。
+          </p>
+
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            {
+              allPosts[0] && (
+                <a
+                  href={withBase(`/posts/${allPosts[0].id}/`)}
+                  class="inline-flex items-center gap-2 rounded-xl bg-[#0369a1] dark:bg-sky-700 px-3 py-3 sm:px-5 text-sm font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-700"
+                >
+                  <span>阅读最新指南</span>
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12h14" />
+                    <path d="m12 5 7 7-7 7" />
+                  </svg>
+                </a>
+              )
+            }
+            <a
+              href={withBase('/series/')}
+              class="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-3 sm:px-5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] tabular-nums"
+            >
+              浏览全部专辑
+            </a>
+          </div>
         </div>
+        <nav aria-label="按需求找教程" class="border-t border-[var(--border-subtle)] pt-5 lg:border-t-0 lg:pt-0">
+          <h2 class="mb-2 font-bold">按需求找教程</h2>
+          {allPosts.filter(p => p.data.goal).map(post => (
+            <a data-guide href={withBase('/posts/' + post.id + '/')} class="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] py-3 text-sm hover:text-[var(--accent)]">
+              <span>{post.data.goal}</span><span class="text-xs font-semibold text-[var(--accent)]">{post.data.tool} →</span>
+            </a>
+          ))}
+          <a href={withBase('/troubleshooting/')} class="block py-3 text-sm font-semibold text-[var(--accent)]">安装遇到问题？查找解决步骤 →</a>
+        </nav>
       </div>
+      <a id="recent-guide" hidden class="mt-6 block rounded-xl bg-[var(--accent-soft)] px-4 py-3 text-sm font-semibold text-[var(--accent)]"></a>
+      <script>
+        const recent = document.querySelector<HTMLAnchorElement>('#recent-guide')!;
+        window.addEventListener('pageshow', () => {
+          recent.hidden = true;
+          try {
+            const path = localStorage.getItem('btth-last-guide');
+            const guide = [...document.querySelectorAll<HTMLAnchorElement>('a[data-guide]')].find(a => a.pathname === path);
+            const id = localStorage.getItem('btth-reading:' + path);
+            if (!guide || !id) return;
+            recent.href = guide.pathname + '#' + encodeURIComponent(id);
+            recent.textContent = '继续阅读 · ' + guide.querySelector('span')!.textContent + ' →';
+            recent.hidden = false;
+          } catch {}
+        });
+      </script>
     </div>
   </section>
 
@@ -92,19 +106,15 @@ const isSingleSeries = allSeries.length === 1;
   <!-- Latest Guides -->
   <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-16 lg:px-8">
     <div class="flex items-baseline justify-between gap-4">
-      <h2 class="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">最新图文指南</h2>
-      <span class="text-xs tabular-nums text-[var(--text-muted)]">共 {allPosts.length} 篇</span>
+      <h2 class="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">最近更新</h2>
+      <span class="text-xs tabular-nums text-[var(--text-muted)]"><a class="hover:underline" href={withBase("/rss.xml")}>订阅 RSS</a></span>
     </div>
 
     <div class="mt-6 space-y-4">
       {
-        allPosts.map((post) => {
+        allPosts.slice(0, 6).map((post) => {
           const parentSeries = seriesMap.get(post.data.series);
-          const dateStr = post.data.pubDate.toLocaleDateString('zh-CN', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-          });
+          const dateStr = dateText(lastEdit(post));
           return (
             <a
               href={withBase(`/posts/${post.id}/`)}
@@ -145,4 +155,5 @@ const isSingleSeries = allSeries.length === 1;
       }
     </div>
   </section>
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8"><AuthorXhsCard /></div>
 </BaseLayout>

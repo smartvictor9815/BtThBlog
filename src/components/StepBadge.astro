@@ -13,7 +13,7 @@ const toneClasses: Record<string, string> = {
 };
 ---
 
-<div class="mt-12 mb-1 flex items-center gap-3">
+<div id={'step-' + label.replace(/\s+/g, '-')} class="step-heading mt-12 mb-1 flex items-center gap-3">
   <span
     class={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-bold tracking-wide tabular-nums ${toneClasses[tone]}`}
   >

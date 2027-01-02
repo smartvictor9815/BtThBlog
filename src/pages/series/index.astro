@@ -1,18 +1,9 @@
 ---
-import { getCollection } from 'astro:content';
+import { catalog } from '../../utils/content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import SeriesCard from '../../components/SeriesCard.astro';
 
-const allSeries = (await getCollection('series')).sort((a, b) => a.data.order - b.data.order);
-const allPosts = await getCollection('posts', ({ data }) => !data.draft);
-
-const postsBySeries = new Map<string, typeof allPosts>();
-for (const post of allPosts) {
-  const list = postsBySeries.get(post.data.series) || [];
-  list.push(post);
-  postsBySeries.set(post.data.series, list);
-}
-
+const { allSeries, allPosts, postsBySeries } = await catalog();
 const isSingleSeries = allSeries.length === 1;
 ---
 

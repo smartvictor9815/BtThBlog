@@ -1,0 +1,20 @@
+name: Check vendor links
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * 1'
+permissions:
+  contents: read
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build && pnpm check:links

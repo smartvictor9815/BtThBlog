@@ -17,6 +17,7 @@ description: Editorial guardrails, UI/component invariants, and deployment conve
    - Paid commercial software guides (e.g. Parallels Desktop) must only provide official channels (no private NAS links). Include an official pricing/edition table and an objective piracy/crack security warning section (never provide crack tools, scripts, or bypass steps).
    - Free software guides that include optional NAS mirror links must pair them with official links and note concurrency fallback.
 5. **Cross-reference integrity**: Whenever inserting or reordering posts (`seriesOrder`), audit and update all chapter number references across every post in the same album.
+6. **Every guide needs real visuals ("有图有真相")**: Always accompany every tutorial post with real, watermark-free official screenshots or local captures (sourced from official vendor pages, official GitHub repositories, or App Store listings). Never publish text-only guides.
 
 ## Component & Media Invariants
 - **Internal links**: Always use `<PostLink slug="..." />` inside MDX; never hardcode `/posts/...`.
@@ -29,4 +30,4 @@ description: Editorial guardrails, UI/component invariants, and deployment conve
 - Package manager: `pnpm` v11+ (`allowBuilds` is configured in `pnpm-workspace.yaml`, not `package.json`).
 - Mobile LAN preview: run `pnpm dev --host 0.0.0.0 --port 4321`.
 - Verification gate before commit: run `pnpm check && pnpm build` and verify zero broken `/images/...` refs and zero errors.
-- Git & Cloudflare Pages: push via HTTPS (`origin` → `https://github.com/smartvictor9815/BtThBlog.git`, SSH port 22 times out on this network) to `main` for automatic Cloudflare Pages deployment.
+- Git & Cloudflare Pages: **NEVER run `git push` unless the user explicitly asks to push or publish**. When explicitly asked, push via HTTPS (`origin` → `https://github.com/smartvictor9815/BtThBlog.git`, SSH port 22 times out on this network) to `main` for automatic Cloudflare Pages deployment.

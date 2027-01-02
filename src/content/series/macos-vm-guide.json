@@ -3,6 +3,7 @@
   "title": "macOS 效率与虚拟机指南",
   "subtitle": "Apple Silicon Mac 跨系统部署、驱动优化与日常办公效率实战",
   "description": "面向 Apple Silicon（M1–M5 全系芯片）Mac 用户的零基础保姆级实战专辑，从免费虚拟机选型、Windows 11 ARM64 离线镜像部署到跨系统文件互通与问题排错，力求一条链接一步到位。",
+  "cover": "/og/macos-vm-guide.png",
   "badge": "专辑 01",
   "status": "持续更新",
   "accent": "sky",

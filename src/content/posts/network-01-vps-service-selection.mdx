@@ -1,0 +1,220 @@
+---
+title: '选购托管代理与 VPS 服务指南：买现成服务还是自建服务器？'
+subtitle: '从稳定性、IP 纯净度、成本与运维门槛全面对比「买现成服务」与「自建 VPS」两种方法，盘点两类路线主流方案，并以 Just My Socks 为例完成选购与防风控实操'
+description: '系统对比购买现成代理服务与自建海外 Linux VPS 两种方法的差异与适用人群，列出两类路线的主流代表方案，最后以 Just My Socks 为例演示套餐选型、防 Fraud 欺诈风控与安全获取订阅。'
+publicTitle: '网络服务选型指南 · 第 02 篇（受保护）'
+publicDescription: '本文档采用 AES-256-GCM 本地加密，仅限受邀读者凭访问口令在浏览器端解密阅读。'
+protected: true
+series: 'network-guide'
+seriesOrder: 2
+pubDate: 2027-01-02
+updatedDate: 2027-01-02
+readingTime: '约 10 分钟'
+estimatedDuration: '约 5–10 分钟'
+appliesTo: '零基础入门 / 多端通用 / 软路由共用'
+difficulty: '零基础友好'
+tags: ['网络环境', 'VPS选型', '托管代理', '自建服务器']
+faq:
+  - q: Q1. 新手第一次搭建，应该买现成托管服务还是自己租 VPS 搭节点？
+    reason: 两者在运维门槛、IP 故障责任归属与 IP 纯净度上差异明显，选错容易折腾或频繁踩风控。
+    solution: 只想省心稳定连网、不想学 Linux 命令行优先选现成托管服务；想独享纯净 IP 或兼跑 Docker 等自托管服务再看第 03 篇自建 VPS。
+    accent: sky
+    target: 路线对比
+  - q: Q2. 现成订阅服务和国际商业 VPN 有什么区别？为什么常听说容易连不上或跑路？
+    reason: 国际商业 VPN 面向海外合规隐私场景，直连抗干扰能力弱；部分不知名小作坊订阅则缺少运营信誉与退款保障。
+    solution: 现成服务优先选择老牌大厂直营托管方案（如 Just My Socks），切忌贪便宜一次购买小服务商多年长约。
+    accent: amber
+    target: 主流方案
+  - q: Q3. 注册下单时直接提示 Fraud（欺诈订单）无法支付怎么办？
+    reason: 下单时开着其他代理，导致访问 IP 所在国与账单填写国家不一致，触发了后台 MaxMind 反欺诈风控。
+    solution: 全程关闭代理，使用本地真实网络访问，国家选 China 并填写真实省市拼音，优先使用 Gmail / Outlook 邮箱配合 Alipay 支付宝付款。
+    accent: rose
+    target: 实操示例
+  - q: Q4. 流量几天内莫名耗尽，或全部节点突然同时超时？
+    reason: 曾将 getsub.php 订阅地址提交给第三方公共在线订阅转换网站导致密钥泄露被盗刷，或客户端内核过旧。
+    solution: 立即回官方后台重置订阅链接并修改连接密码；平时优先使用原生支持 Base64 订阅的客户端，或仅在本地离线转换格式。
+    accent: emerald
+    target: 安全铁律
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+import Figure from '../../components/Figure.astro';
+
+搭建稳定、低延迟的海外网络环境，第一步不是急着装客户端，而是先决定**服务端从哪来**。目前主流只有两条路：**「买现成服务」**（下单即拿订阅链接）与**「自建 VPS 服务器」**（租空白云主机自己部署节点）。作为本专辑服务端选型篇（第 02 篇；若想先建立全局认知可回看第 01 篇 <PostLink slug="network-00-overview-architecture" />），本文先帮你横向对比这两种方法的真实差异、盘点各自的主流方案，最后以老牌托管服务 **Just My Socks** 为例走通选购、防风控与防盗刷实操。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '买现成服务（省心首选）',
+      lines: [
+        '下单直接获得订阅链接开箱即用',
+        'IP 异常由服务商后台自动检测更换',
+        '无需学 Linux、SSH 或防火墙运维',
+      ],
+    },
+    {
+      num: '02',
+      title: '自建 VPS（掌控最强）',
+      lines: [
+        '独立公网 IP，风控与纯净度可控',
+        '自主决定协议（如 VLESS Reality）',
+        '可兼跑 Docker、博客与个人脚本',
+      ],
+    },
+    {
+      num: '03',
+      title: '一条订阅 / 节点通配',
+      lines: [
+        '选好服务端后全平台客户端通用',
+        '支持 macOS / Windows / 软路由',
+        '支持 iOS / Android 移动端接入',
+      ],
+    },
+  ]}
+/>
+
+<StepBadge label="路线对比" tone="indigo" />
+
+## 买现成服务 vs 自建服务器：核心差异对比
+
+在掏钱下单前，先用一张表把两条路线的优缺点看清楚：
+
+| 对比维度 | 买现成服务（托管代理 / 订阅） | 自建服务器（租赁海外 Linux VPS） |
+| :--- | :--- | :--- |
+| **上手门槛** | **极低**：复制订阅地址粘贴进客户端即用 | **中等**：需要 SSH 登录 Linux、配置防火墙与面板 |
+| **日常运维** | **零运维**：商家负责线路调度与节点维护 | **需自理**：系统更新、安全加固、证书/内核维护 |
+| **IP 被封处理** | 托管服务通常自动检测并切换新 IP | 需自行申请换 IP（多数云厂商会收换 IP 费） |
+| **IP 纯净度** | 多人共享出口，偶发触发验证码或风控 | **独享独立 IP**，跑 AI 工具与外网账号更稳 |
+| **协议自由度** | 受限于商家提供的协议与端口 | **完全自由**，可部署 `VLESS + REALITY` 等现代协议 |
+| **扩展用途** | 仅用于网络访问，无 SSH root 权限 | 顺便部署个人网站、Docker、定时任务与中转 |
+| **常见成本** | 约 \$5–\$10/月起（丰俭由人） | 普通线约 \$3–\$6/月；精品优化线约 \$10–\$20+/月 |
+| **最适合人群** | **零基础、没时间折腾、想多端即开即用** | **开发者、进阶玩家、需要独享 IP 与服务器控制权** |
+
+<Callout type="info" title="怎么选最不踩坑？">
+  如果你只是想花 5 分钟把 Mac、Windows、手机或软路由配通，日常稳定查资料和跑 AI 工具，<strong>先选「买现成托管服务」</strong>最省心；如果你本来就会 SSH 命令行、在意 IP 独享纯净度，或者想顺手学习服务器部署，可以同时参考专辑第 03 篇 <PostLink slug="network-02-self-hosted-vps" /> 自建一台 VPS。
+</Callout>
+
+<StepBadge label="主流方案" />
+
+## 两类路线的主流方案盘点
+
+### 路线 A：购买现成服务的主流方案
+
+现成服务大致可分为三类，可靠度和体验差异较大：
+
+| 服务类型 | 代表方案举例 | 核心特点 | 注意事项 |
+| :--- | :--- | :--- | :--- |
+| **云厂商直营托管订阅** | **Just My Socks**（搬瓦工母公司 IT7 运营） | 走 CN2 GIA / CMIN2 等优化专线，IP 异常自动替换，支持支付宝且运营年限久 | 属于托管代理订阅而非空白 Linux VPS，无 SSH 权限 |
+| **国际合规商业 VPN** | **Proton VPN**、**Mullvad** | 瑞士/瑞典等强隐私合规体系，客户端成熟，适合海外办公与隐私保护 | 针对直连环境的抗干扰优化通常较弱，国内直连成功率偏低 |
+| **第三方多节点订阅（俗称机场）** | 各类中转 / 专线订阅站 | 节点地区极多、解锁流媒体齐全，部分低价入门门槛低 | 运营稳定性与隐私审计良莠不齐，**切忌一次购买多年长约** |
+
+### 路线 B：自建 VPS 服务器的主流云厂商方案
+
+决定自己搭节点时，**回程网络线路质量远比 CPU 核数重要**，主流厂商分三档：
+
+| 线路档位 | 代表厂商举例 | 核心特点 | 适用场景 |
+| :--- | :--- | :--- | :--- |
+| **精品优化线路** | **BandwagonHost（搬瓦工 CN2 GIA-E）**、**DMIT** | 三网直连精品回程，晚高峰丢包极低、延迟稳定 | **主力自建首选**，单台即可流畅跑满高带宽 |
+| **高性价比国际线** | **RackNerd**、**Vultr**、**DigitalOcean**、**Hetzner** | 入门年付便宜或支持按小时计费销毁重开 | 适合新手练手、轻度开发查资料或搭配中转 |
+| **国际大厂云主机** | **AWS Lightsail**、**Google Cloud**、**Oracle Cloud** | 品牌信用极高，适合已在用对应云生态的开发者 | 需熟悉安全组/VPC 防火墙与流量超额计费规则 |
+
+选定 VPS 后，具体的 Ubuntu/Debian 加固、UFW 防火墙、TCP BBR 拥塞控制与 `3x-ui`（VLESS + REALITY）部署步骤，请直接前往第 03 篇 <PostLink slug="network-02-self-hosted-vps" />。
+
+<StepBadge label="实操示例" />
+
+## 实操示例：以 Just My Socks 为例完成选购与防风控注册
+
+下面以「路线 A · 云厂商直营托管订阅」中最经典的 **Just My Socks（简称 JMS）** 为例，演示如何挑套餐、防风控下单并安全拿到订阅链接。
+
+### 一、主力套餐怎么选？
+
+| 套餐系列 | 核心线路特点 | 月流量 / 设备上限 | 适用场景建议 |
+| :--- | :--- | :--- | :--- |
+| **JMS LA 500** | 洛杉矶 CN2 GIA + CMIN2 多线负载 | 500 GB / 限 **5 台设备**同时在线 | **个人主力首选**：三网晚高峰稳，跑 AI Agent 与日常网页足够 |
+| **JMS LA 1000** | 同上（洛杉矶精品线路） | 1 TB / **不限设备数** | 多设备家庭、团队办公或挂载在 **OpenWrt 软路由** 全家共用首选 |
+| **JMS London 500** | 英国伦敦线路 | 500 GB / 限 5 台设备 | 需要欧洲落地或作为美西线路备选时选用 |
+| **JMS Tokyo / HK** | 日本东京 / 中国香港直连精品网 | 100–500 GB / 限设备 | 延迟极低（适合实时语音交互），但单价更高、月流量偏少 |
+
+<Figure
+  src="/images/net-guide/p01-01.webp"
+  alt="Just My Socks 官方套餐选型页实时截图，展示 LA 500、LA 1000、London 等档位价格与设备限制"
+  caption="官方实时界面（来源：justmysocks.net 公开商店页）：可直观看到 LA 500（500 GB / 限 5 台设备）与 LA 1000（1 TB / ∞ 不限设备）等档位及月付标价，实际价格与库存以官网下单页为准。"
+  width={1280}
+  height={900}
+  eager
+/>
+
+<CopyBox
+  title="Just My Socks 官方入口"
+  subtitle="支持新用户注册、套餐下单与客户中心（Client Area）管理，请加入书签防范仿冒广告页"
+  items={[
+    {
+      label: 'Just My Socks 官方入口（注册 / 下单 / 客户中心）',
+      value: 'https://justmysocks.net/members/aff.php?aff=40982',
+      href: 'https://justmysocks.net/members/aff.php?aff=40982',
+    },
+  ]}
+/>
+
+### 二、注册下单 3 步实操
+
+1. 打开上方官方入口，在菜单栏进入 **`Services → Order New Services`**，选定套餐（首次体验建议先选 `LA 500` **Monthly 月付**，确认满意后续费再切年付享折扣），点击 `Order Now → Checkout`。
+2. 如实填写账单与注册资料（**Billing Details**）：
+   - **姓名与地址**：使用真实拼音填写，省市与你当前上网网络所在地一致即可（无需精确到门牌号）；
+   - **注册邮箱**：强烈推荐 **Gmail、Outlook 或 iCloud 邮箱**（部分国内邮箱会拦截账单与验证邮件）；
+   - **国家 / 地区（Country）**：人在国内请如实选择 **`China`**。
+3. 支付方式勾选 **`Alipay（支付宝）`**，勾选同意服务条款（Terms of Service），点击 `Complete Order` 扫码完成付款。
+
+<Callout type="danger" title="高频报错：下单秒判 Fraud（欺诈订单）无法付款">
+  后台接入了严格的 <strong>MaxMind 反欺诈检测</strong>。如果你在注册下单时<strong>开着其他代理工具</strong>（例如挂着美国 IP 却填 China，或使用万人共用的节点），订单会被直接标记为 <code>Fraud</code> 锁定。<strong>避坑铁律：下单全程关闭任何代理，用本地真实网络直连 + 真实国家/省市拼音填写即可一次通过。</strong>
+</Callout>
+
+<StepBadge label="安全铁律" />
+
+## 获取订阅链接与防盗流量安全铁律
+
+付款完成等待约 10–30 秒，服务会自动开通：
+
+1. 登录客户中心后点击顶部 **`Services → My Services`**，点进状态为绿色 **`Active`** 的套餐详情页。
+2. 切换至 **`Subscription`（订阅链接）** 标签页，复制你的专属 **`Subscription URL`**（形如 `https://jmssub.net/members/getsub.php?service=xxxxxx&id=xxxxxx`）。这一条链接内通常包含 `s1`–`s5` 等多条不同线路节点（其中 `s3` / `s4` 多为 CN2 GIA 精品线，部分套餐含 `s801` 大流量下载节点）。
+3. 若手机端想临时导入单个节点，也可切换至 `Servers / QR Codes` 标签页直接扫码。
+
+<Callout type="danger" title="头号安全铁律：严禁把订阅链接丢进「公共在线订阅转换」网站">
+  你的 <code>getsub.php</code> 链接直接包含专属服务 ID 与连接密钥。网上大量不知名的「免费在线 Clash 订阅转换（Subconverter）」网站会在服务端<strong>明文记录用户提交的订阅地址</strong>——一旦泄露，几百 GB 流量几天内就会被他人盗刷一空！
+  <p><strong>安全做法：</strong>① 优先使用原生兼容 Base64 订阅的客户端（<code>V2rayU</code>、<code>v2rayN</code>、<code>PassWall</code>、<code>Shadowrocket</code>、<code>v2rayNG</code>）；② 若使用 Clash 内核客户端，只使用官方支持的参数或在自己本地电脑离线运行开源 <code>subconverter</code> 转换；③ 一旦发现流量异常暴涨，立刻回后台重置订阅链接并修改连接密码让旧链接瞬间作废。</p>
+</Callout>
+
+<StepBadge label="下一步" tone="emerald" />
+
+## 后续章节导览
+
+拿到订阅链接或准备自建节点后，按你的目标直接跳转本专辑后续篇章：
+
+- **自己动手搭建独立节点（Linux + 3x-ui Reality + AI 大模型自动配置）**：第 03 篇 <PostLink slug="network-02-self-hosted-vps" />
+- **家里 OpenWrt 软路由全家透明代理（PassWall）**：第 04 篇 <PostLink slug="network-05-router-openwrt" />
+- **Mac 电脑（V2rayU + 终端 AI Agent 代理）**：第 05 篇 <PostLink slug="network-03-macos-client" />
+- **Windows 电脑（v2rayN + PowerShell / WSL2）**：第 06 篇 <PostLink slug="network-04-windows-client" />
+- **iPhone / iPad（Shadowrocket 小火箭）**：第 07 篇 <PostLink slug="network-06-ios-client" />
+- **Android 安卓手机（v2rayNG）**：第 08 篇 <PostLink slug="network-07-android-client" />
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+<FaqGrid items={frontmatter.faq} />
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **Just My Socks 官方客户中心与选购入口（托管服务示例）**：[justmysocks.net/members/aff.php?aff=40982](https://justmysocks.net/members/aff.php?aff=40982)
+- **DMIT（精品优化线路 VPS）**：[www.dmit.io](https://www.dmit.io/)
+- **Vultr（按小时计费云服务器）**：[www.vultr.com](https://www.vultr.com/)
+- **DigitalOcean（开发者云服务器）**：[www.digitalocean.com](https://www.digitalocean.com/)
+- **Proton VPN（国际隐私合规商业 VPN）**：[protonvpn.com](https://protonvpn.com/)

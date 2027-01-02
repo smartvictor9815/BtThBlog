@@ -1,0 +1,187 @@
+---
+title: '科学上网总览与全链路逻辑架构：从服务端节点、软路由到多端客户端一图看懂'
+subtitle: '一文理清整体现状、四层全链路逻辑架构、托管与自建 VPS 路线差异、家庭软路由与移动客户端组合拓扑，以及本专辑 8 篇完整通关路径'
+description: '作为跨平台网络环境配置专辑的第 01 篇总览，用两张全链路架构与拓扑图讲透服务端节点、加密传输、智能分流引擎、软路由透明代理与多端客户端的分工，帮你在动手配置前建立清晰全局认知并选对阅读顺序。'
+publicTitle: '网络环境配置总览 · 第 01 篇（受保护）'
+publicDescription: '本文档采用 AES-256-GCM 本地加密，仅限受邀读者凭访问口令在浏览器端解密阅读。'
+protected: true
+series: 'network-guide'
+seriesOrder: 1
+pubDate: 2027-01-02
+updatedDate: 2027-01-02
+readingTime: '约 6 分钟'
+estimatedDuration: '3 分钟建立全局认知'
+appliesTo: '全平台（VPS / OpenWrt / macOS / Windows / iOS / Android）'
+difficulty: '零基础友好'
+tags: ['总览指南', '逻辑架构', '网络分流', '部署拓扑', '安全红线']
+faq:
+  - q: Q1. 为什么浏览器能打开海外网站，但终端里的 AI Agent / Git 却连不上？
+    reason: 大多数桌面客户端默认只设置「系统代理」，而 macOS 终端、PowerShell 或 WSL2 中的命令行工具往往不会自动读取系统代理设置。
+    solution: 按步骤 01 与对应平台指南（macOS 第 05 篇 / Windows 第 06 篇）为终端显式配置 HTTP_PROXY / HTTPS_PROXY 环境变量或按需开启 TUN 模式。
+    accent: sky
+    target: 步骤 01
+  - q: Q2. 开启代理后，访问国内微信、淘宝或网银会不会也绕道海外变慢？
+    reason: 取决于本地客户端或软路由是否启用了 GeoSite / GeoIP 智能分流规则，而非单纯开了总开关。
+    solution: 按步骤 02 检查各端分流模式：V2rayU 用 PAC、v2rayN 用绕过大陆、PassWall 用中国列表以外、Shadowrocket 用 Config、v2rayNG 用绕过大陆白名单。
+    accent: emerald
+    target: 步骤 02
+  - q: Q3. 家里装了 OpenWrt 软路由后，手机和笔记本还需要再装客户端吗？
+    reason: 在家连接软路由 Wi-Fi 时全屋设备无感走网关分流；一旦出门切到 5G 或公共 Wi-Fi，流量不再经过家里软路由。
+    solution: 按步骤 03 推荐的「拓扑 C」组合：在家直接依赖软路由透明代理，外出时打开手机/电脑各自客户端即可无缝衔接。
+    accent: amber
+    target: 步骤 03
+  - q: Q4. 整套方案里最容易出安全事故的坑有哪些？
+    reason: 第三方来路不明的在线订阅转换站会记录明文密钥导致流量盗刷，非个人独享外区 Apple ID 误登 iCloud 可能引发锁机风险。
+    solution: 按步骤 04 严守四条红线：只用官方发布渠道、绝不用公共在线订阅转换、外区 ID 只登蓝色 App Store、VPS 管理面板只走 SSH 隧道访问。
+    accent: rose
+    target: 步骤 04
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+import Figure from '../../components/Figure.astro';
+
+很多朋友刚开始折腾海外网络环境时，最容易陷入「东装一个客户端、西抄一段命令，换台设备又全部重来」的混乱。作为本专辑的**第 01 篇总览**，本文不急着带你装软件，而是先用 **两张架构与拓扑图** 把整件事的**整体现状、四层逻辑架构、两条服务端路线与家庭/出门组合拓扑**彻底讲透，最后给出 **8 篇专辑清晰通关路线图**。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '整体现状与三大痛点',
+      lines: [
+        '终端 AI Agent / Git 常不走系统代理',
+        '普通国际线晚高峰丢包、出口 IP 脏',
+        '多端软件五花八门，换设备重复踩坑',
+      ],
+    },
+    {
+      num: '02',
+      title: '全链路四层逻辑架构',
+      lines: [
+        '终端设备层 → 本地接入与分流层',
+        '加密传输与线路层 → 海外服务端出口',
+        '国内直连不绕路，海外流量走加密隧道',
+      ],
+    },
+    {
+      num: '03',
+      title: '8 篇专辑怎么高效读',
+      lines: [
+        '先看懂本篇，再定服务端（02 或 03）',
+        '有软路由看 04，多端按需挑 05–08',
+        '输一次口令即可同标签页无缝连读',
+      ],
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 01" tone="indigo" />
+
+## 为什么需要系统化搭建：整体现状与三大核心痛点
+
+当下的海外网络使用早已不只是「用浏览器查个网页」，而是变成了**高频、多端、开发工具深度依赖**的基础设施：
+
+1. **终端 AI Agent 与开发工具「断流」**：无论是 `Claude Code`、`Gemini CLI`、`Codex CLI`，还是 `git clone`、`npm` / `pip` / `Docker` 拉取镜像，很多命令行工具**默认忽略图形界面的「系统代理」开关**——结果就是浏览器能打开文档，终端却一直超时报错。
+2. **线路拥堵与出口 IP 纯净度分化明显**：普通国际线路（163 / NTT 等）在晚高峰极易丢包断连；而多人混用的廉价节点则频繁触发人机验证或账号风控。把「线路质量」与「IP 独享度」拆开看，才能花对钱。
+3. **跨设备协同成本高**：家里有台式机、MacBook、iPhone、安卓备用机，甚至还有 Apple TV、游戏机或智能开发板。如果缺少一套统一的架构思维，很容易陷入每台设备各配一套协议、互相打架的局面。
+
+<StepBadge label="步骤 02" />
+
+## 科学上网全链路逻辑架构（四层拆解）
+
+理解下面这张四层架构图，以后无论软件版本怎么更新、换了哪家服务商，你都能在 10 秒内定位问题出在哪一层：
+
+<Figure
+  src="/images/net-guide/p00-01.webp"
+  alt="跨平台网络代理全链路逻辑架构图，从终端设备层、本地接入与智能分流层、加密传输与跨境线路层到海外服务端与目标出口"
+  caption="全链路逻辑架构示意图：服务端决定速度与 IP 质量，本地规则引擎决定分流体验与 DNS 防污染，客户端/软路由只负责把流量准确送进隧道。"
+  width={1280}
+  height={680}
+  eager
+/>
+
+### 逐层核心职责速读
+
+- **第 1 层 · 终端设备层**：实际发起请求的设备。本专辑为四大常用系统各精选了**一款口碑最稳、原生免转换的主力工具**：macOS 用 `V2rayU`、Windows 用 `v2rayN`、iOS 用小火箭 `Shadowrocket`、Android 用 `v2rayNG`；其他不便装软件的设备（电视、主机、IoT）统一交给软路由接管。
+- **第 2 层 · 本地接入与智能分流层**：整套体验的「交通枢纽」。无论采用单机客户端模式还是 OpenWrt 软路由透明代理，核心都在于 **GeoSite / GeoIP 智能分流引擎**：
+  - 匹配到 **国内域名 / 局域网 IP / 银行与政务 App** → 直接走本地宽带/蜂窝网络（零绕路、不耗套餐流量）；
+  - 匹配到 **海外域名 / AI 服务 / GitHub** → 送入加密隧道；
+  - **DNS 防污染** 同样在这一层完成（国内域名走本地 DNS 快速返回，海外域名走可信远程解析，避免抢答污染）。
+- **第 3 层 · 加密传输与跨境线路层**：把请求封装进 **`VLESS + REALITY`**、**`Shadowsocks`** 或 **`VMess`** 等现代协议，经由 **`CN2 GIA` / `CMIN2` / `CU 9929`** 等优质回程线路跨境传输。VPS 端开启 **`TCP BBR`** 可改善高延迟长链路吞吐，全端保持 **NTP 自动校时** 则是 TLS/REALITY 握手成功的前提。
+- **第 4 层 · 海外服务端与目标出口**：决定你从哪个地区、用什么 IP 身份访问目标网站（GitHub、海外技术文档、AI 大模型 API 等）。响应数据原路沿加密隧道返回，交还给发起请求的应用。
+
+<StepBadge label="步骤 03" />
+
+## 两条服务端路线与两种终端拓扑怎么选
+
+动手前先做两个小决定，避免买错或重复折腾：
+
+<Figure
+  src="/images/net-guide/p00-02.webp"
+  alt="常见部署拓扑对比与 8 篇专辑学习路线图，展示单设备客户端、OpenWrt 软路由全屋模式与家庭软路由加出门客户端推荐组合"
+  caption="部署拓扑与学习路线图：在家依赖 OpenWrt 软路由无感分流，外出用手机/电脑客户端接管，是大多数家庭与开发者的黄金组合。"
+  width={1280}
+  height={600}
+/>
+
+### 决策一：服务端选「买现成托管」还是「自建 VPS」？
+
+| 维度 | 买现成托管服务（如 Just My Socks） | 自建独立 Linux VPS（+ AI 大模型辅助） |
+| :--- | :--- | :--- |
+| **适合人群** | 零基础、想 5 分钟快速通网、不想管运维 | 开发者、需要独享纯净 IP 或兼跑 Docker 服务 |
+| **运维成本** | 极低（IP 异常由服务商自动替换） | 中等（可用第 03 篇介绍的 **AI Agent 经 SSH 自动配置**大幅降槛） |
+| **直达教程** | 第 02 篇 <PostLink slug="network-01-vps-service-selection" /> | 第 03 篇 <PostLink slug="network-02-self-hosted-vps" /> |
+
+### 决策二：终端接入选「单机客户端」还是「全屋软路由」？
+
+| 拓扑方案 | 核心优点 | 适用场景 | 对应教程 |
+| :--- | :--- | :--- | :--- |
+| **拓扑 A：单设备客户端** | 零额外硬件、出门随时可用 | 租房、出差、宿舍、仅个人主力机 | 第 05–08 篇按系统直跳 |
+| **拓扑 B：OpenWrt 软路由全屋** | 电视/主机/全屋设备免装软件即插即用 | 家庭固定宽带、多设备共用环境 | 第 04 篇 <PostLink slug="network-05-router-openwrt" /> |
+| **拓扑 C：软路由 + 外出客户端** | **体验天花板**：在家无感、出门无缝 | 既有固定家庭宽带又有移动办公需求 | 第 04 篇 + 对应的第 05–08 篇 |
+
+<StepBadge label="步骤 04" tone="emerald" />
+
+## 本专辑 8 篇完整阅读路线图与安全红线
+
+整本专辑按照**「先建立全局认知 → 再准备服务端 → 先配家里软路由 → 再配个人多端」**的顺序编排，你可以按顺序通关，也可以直接跳到你需要的章节：
+
+1. **网络服务选型（买现成 vs 自建 & Just My Socks 实操）**：第 02 篇 <PostLink slug="network-01-vps-service-selection" />
+2. **自建 Linux VPS 节点（加固 / BBR / 3x-ui Reality / AI 大模型自动配置）**：第 03 篇 <PostLink slug="network-02-self-hosted-vps" />
+3. **OpenWrt 软路由全屋透明代理（主力 PassWall + DNS / IPv6 排错）**：第 04 篇 <PostLink slug="network-05-router-openwrt" />
+4. **macOS 客户端（主力 V2rayU + 终端 AI Agent CLI 代理）**：第 05 篇 <PostLink slug="network-03-macos-client" />
+5. **Windows 客户端（主力 v2rayN + PowerShell / WSL2 代理）**：第 06 篇 <PostLink slug="network-04-windows-client" />
+6. **iOS 客户端（主力小火箭 Shadowrocket 正版获取与防锁机）**：第 07 篇 <PostLink slug="network-06-ios-client" />
+7. **Android 客户端（主力 v2rayNG 官方选包、分应用排除与保活）**：第 08 篇 <PostLink slug="network-07-android-client" />
+
+<Callout type="danger" title="贯穿全专辑的四条安全红线">
+  <strong>① 严守官方渠道</strong>：软件一律从官方 GitHub Releases 或正版 App Store 获取，拒绝搜索引擎山寨破解包。
+  <br />
+  <strong>② 拒用公共订阅转换</strong>：本专辑主力工具均原生解析 Base64 订阅与 <code>vless://</code>，切勿把订阅链接提交给陌生在线转换网站以免被盗刷流量。
+  <br />
+  <strong>③ 严防 iCloud 锁机</strong>：非个人注册的外区 Apple ID <strong>仅限登录蓝色 App Store</strong>，严禁在系统「设置 → iCloud」中登录。
+  <br />
+  <strong>④ 不裸露服务器管理面</strong>：自建 VPS 的 <code>3x-ui</code> 面板优先通过本地 <code>ssh -L</code> 安全隧道访问，配合 AI 自动化运维时严禁明文粘贴 root 密码或私钥。
+</Callout>
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+<FaqGrid items={frontmatter.faq} />
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **Xray-core 官方开源仓库**：[github.com/XTLS/Xray-core](https://github.com/XTLS/Xray-core)
+- **3x-ui 官方开源仓库（MHSanaei/3x-ui）**：[github.com/MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui)
+- **OpenWrt 官方文档与下载**：[openwrt.org](https://openwrt.org/)
+- **PassWall 官方开源发布页**：[github.com/Openwrt-Passwall/openwrt-passwall/releases](https://github.com/Openwrt-Passwall/openwrt-passwall/releases)
+- **V2rayU 官方开源发布页（macOS）**：[github.com/yanue/V2rayU/releases](https://github.com/yanue/V2rayU/releases)
+- **v2rayN 官方开源发布页（Windows）**：[github.com/2dust/v2rayN/releases](https://github.com/2dust/v2rayN/releases)
+- **Shadowrocket 官方美区 App Store 页面（iOS）**：[apps.apple.com/us/app/shadowrocket/id932747118](https://apps.apple.com/us/app/shadowrocket/id932747118)
+- **v2rayNG 官方开源发布页（Android）**：[github.com/2dust/v2rayNG/releases](https://github.com/2dust/v2rayNG/releases)

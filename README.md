@@ -71,14 +71,14 @@ public/
 
 ## 部署到 Cloudflare Pages（推荐）
 
-本项目已内置 `public/_headers`（安全头 + 静态资源缓存）并自动识别 `CF_PAGES_URL` 生成完整 HTTPS 的 `og:image` 与 `canonical`。支持两种上线方式：
+本项目已内置 `public/_headers`（安全头 + 静态资源缓存）并默认使用 `https://btthblog.pages.dev`（可用 `SITE_URL` 覆盖） 生成完整 HTTPS 的 `og:image` 与 `canonical`。支持两种上线方式：
 
 ### 方式 A：连接 GitHub 自动部署（推荐，后续 `git push` 自动更新）
 1. 在 GitHub 新建仓库并将本项目推送上去。
 2. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**。
 3. 填写构建配置：
    - **Framework preset**：`Astro`
-   - **Build command**：`pnpm build`
+   - **Build command**：`pnpm validate`
    - **Build output directory**：`dist`
    - **Environment variables（环境变量）**：添加 `NODE_VERSION = 22`（如果绑定了自定义域名，再加一条 `SITE_URL = https://你的域名`）
 4. 点击 **Save and Deploy**，约 1 分钟即可获得免费全球 HTTPS 域名（`*.pages.dev`），并可在 Custom domains 中免费绑定自己的域名。
@@ -100,3 +100,23 @@ pnpm deploy:cf
   ```bash
   SITE_URL="https://<你的用户名>.github.io" BASE_PATH="/BtThBlog/" pnpm build
   ```
+
+## 发布前验证
+
+使用 Node.js 22.13+ 和 pnpm 11，运行 `pnpm install --frozen-lockfile` 后执行 `pnpm validate`。该命令依次检查已发布文章、执行 Astro 类型检查、构建站点并校验页面中的站内路径、目录锚点、图片尺寸及 SEO 地址。GitHub Actions 在推送和 PR 时额外验证子路径构建，不负责部署。
+
+- 文章修改后填写 `updatedDate`，最近更新、专辑日期和结构化数据会随之更新。没有文章的专辑使用 `updatedAt`。
+- 文章及专辑使用不同的 slug。构建会生成 `/og/<slug>.png`。专辑 JSON 可用 `cover` 指向该图。中文字体仅在构建时使用。
+- 站点提供 `/rss.xml` 与 `/sitemap-index.xml`。即使设置了 `CF_PAGES_URL`，默认正式域名仍为 `https://btthblog.pages.dev`。
+- 自动检查只识别常规 MDX 写法与紧邻 PostLink 的篇号。外链内容、版本限制、价格、截图内容及文字中的篇号仍需人工复核。
+- 阅读时自动在当前浏览器记录所在章节。再次打开文章时可点击“继续阅读”，不会覆盖分享链接的章节定位。
+
+
+## 教程与排查入口
+
+- 文章的 `goal` 和 `tool` 决定首页的需求入口。标签用于主题索引和文末的相关阅读。
+- 每个安装步骤用唯一的 `<StepBadge label="步骤 01" />` 紧接二级标题。目录随滚动高亮，前后导航按二级标题顺序跳转。
+- 在 frontmatter 的 `faq` 中维护四个问题，每项包含 `q`、`accent`、`target` 及解法。将 `target` 填为相应 StepBadge 的完整 label，在文末放置 `<FaqGrid items={frontmatter.faq} />`。问题排查页会自动收录。
+- 只有经过实测才填写 `testedAt` 和 `testedEnvironment`（设备、系统与软件版本的键值对）。软件更新后需重新确认适用范围。
+- 初次运行浏览器检查先执行 `pnpm exec playwright install chromium`，再运行 `pnpm validate && pnpm test:browser`。可通过 `CHROMIUM_PATH` 使用本地 Chromium。
+- 构建后可运行 `pnpm check:links` 检查官方页面。GitHub Actions 每周一执行一次，404/410 标记失败，超时、登录及访问限制需人工复核。NAS 不在自动巡检范围内。

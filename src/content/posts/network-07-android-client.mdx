@@ -1,0 +1,266 @@
+---
+title: 'Android 客户端配置指南：v2rayNG 官方选包、订阅分流与防杀进程全流程'
+subtitle: '安卓手机 / 平板（Android 7.0+）通用：主力推荐开源免费的 v2rayNG，配 6 张实机截图拆解官方 APK 选包、订阅与扫码导入、路由分流测速、分应用代理排除及国产系统后台保活'
+description: '专注 Android 主力工具 v2rayNG（v2.3.15）：配真实界面截图手把手演示 GitHub 官方 APK 架构选包（arm64-v8a / universal / fdroid）、订阅分组与自建 VLESS Reality 导入、路由设置与绕过大陆分流、真连接测速、分应用代理绕过银行 App 及 MIUI/HyperOS/ColorOS/鸿蒙后台保活，文末附 FlClash、Clash Meta for Android、Hiddify、sing-box 官方入口。'
+publicTitle: 'Android 客户端配置指南 · 第 08 篇（受保护）'
+publicDescription: '本文档采用 AES-256-GCM 本地加密，仅限受邀读者凭访问口令在浏览器端解密阅读。'
+protected: true
+series: 'network-guide'
+seriesOrder: 8
+pubDate: 2027-01-02
+updatedDate: 2027-01-02
+readingTime: '约 9 分钟'
+estimatedDuration: '约 5 分钟'
+appliesTo: 'Android 7.0+ 手机 / 平板（主力 arm64-v8a）'
+difficulty: '零基础友好'
+tags: ['Android', 'v2rayNG', '分应用代理', '后台保活', '路由分流']
+faq:
+  - q: Q1. GitHub Releases 里有十个 APK 文件，应该下载哪一个？
+    reason: 不同安卓芯片架构对应不同安装包，下错架构会提示「解析包错误」或「与设备不兼容」。
+    solution: 按步骤 01 选择文件名含 arm64-v8a.apk 的版本（近五年主流安卓手机通吃）；实在不确定设备架构或老机型报错时选 universal.apk。
+    accent: sky
+    target: 步骤 01
+  - q: Q2. 更新订阅后节点列表为空，或者扫描二维码导入报错？
+    reason: 订阅地址复制时混入了多余空格/换行，或者开启旧节点后请求被拦截；第三方转换接口也可能吞掉 Reality 参数。
+    solution: 按步骤 02 直接粘贴官方原始订阅 URL，先关闭当前代理再点「更新订阅」；自建节点请使用 3x-ui 原始 vless:// 二维码导入。
+    accent: amber
+    target: 步骤 02
+  - q: Q3. 开着代理后国内银行、政务或支付 App 提示「网络环境异常」？
+    reason: 部分金融与政务风控类 App 会检测系统是否处于 VPN 连接状态，并主动限制登录或转账操作。
+    solution: 按步骤 04 打开侧边栏「分应用代理 → 绕过模式」，勾选银行、微信、支付宝等国内应用并确保已授予「设备应用列表」权限。
+    accent: emerald
+    target: 步骤 04
+  - q: Q4. 锁屏一会儿或切换 Wi-Fi / 5G 后，右上角 VPN 钥匙图标自动断开？
+    reason: 国产系统省电策略在后台强杀了进程，或切网时旧长连接失效未能自动重建。
+    solution: 按步骤 05 将电池策略改为「无限制」、多任务卡片加锁，并开启「通知」权限；切网后可点右上角「⋮ → 服务重启」快速恢复。
+    accent: rose
+    target: 步骤 05
+---
+
+import InfoCards from '../../components/InfoCards.astro';
+import CopyBox from '../../components/CopyBox.astro';
+import StepBadge from '../../components/StepBadge.astro';
+import Callout from '../../components/Callout.astro';
+import FaqGrid from '../../components/FaqGrid.astro';
+import PostLink from '../../components/PostLink.astro';
+import Figure from '../../components/Figure.astro';
+
+在 Android 手机与平板上，如果追求**开源免费无广告、极低后台耗电、原生通吃托管订阅与自建 `VLESS Reality` 节点**，本篇主力只推荐口碑最稳的 **`v2rayNG`**。下面配齐 **6 张实机界面截图**，从官方 APK 架构选包防山寨、订阅分组与自建节点导入、路由分流与真连接测速，一路讲到分应用代理排除与国产 ROM 后台保活；文末也整理了 `FlClash`、`Clash Meta for Android`、`Hiddify`、`sing-box for Android` 等备选开源工具的官方入口。
+
+<InfoCards
+  items={[
+    {
+      num: '01',
+      title: '为什么主力只推 v2rayNG',
+      lines: [
+        '开源免费无广告，体积轻巧省电',
+        '原生通吃 JMS Base64 与 vless://',
+        '内置分应用代理与路由分流规则',
+      ],
+    },
+    {
+      num: '02',
+      title: '官方版本核对（v2.3.15）',
+      lines: [
+        '支持 Android 7.0+（API 24+）',
+        '主流新机首选 arm64-v8a.apk',
+        '认准仓库 2dust/v2rayNG',
+      ],
+    },
+    {
+      num: '03',
+      title: '体验与安全关键点',
+      lines: [
+        '切勿使用搜索引擎里的山寨包',
+        '银行/支付 App 务必设绕过模式',
+        '国产系统需关闭后台省电限制',
+      ],
+    },
+  ]}
+/>
+
+<StepBadge label="步骤 01" tone="indigo" />
+
+## 从官方 GitHub Releases 选对 APK 安装包（防山寨）
+
+`v2rayNG` 的权威发布渠道只有开发者 **`2dust`** 的官方 GitHub Releases。打开下方地址后，展开最新版本 **`Assets`** 即可看到多个 APK 文件。
+
+<CopyBox
+  title="v2rayNG 官方开源发布页（2dust/v2rayNG）"
+  subtitle="当前最新稳定版 v2.3.15（发布于 2026-11-01），仅需下载一个对应芯片架构的 APK"
+  items={[
+    {
+      label: 'GitHub Releases 官方下载页',
+      value: 'https://github.com/2dust/v2rayNG/releases',
+      href: 'https://github.com/2dust/v2rayNG/releases',
+    },
+  ]}
+/>
+
+### v2.3.15 APK 选包对照表
+
+| 文件名 | 大小 | 适用设备 | 选择建议 |
+| :--- | :---: | :--- | :--- |
+| **`v2rayNG_2.3.15_arm64-v8a.apk`** | 30.96 MB | 近五年主流 64 位安卓手机 / 平板 | **首选推荐**，体积小、性能好 |
+| `v2rayNG_2.3.15_universal.apk` | 68.54 MB | 全架构通用（含新老设备） | 不确定芯片架构或安装报错时选它 |
+| `v2rayNG_2.3.15_armeabi-v7a.apk` | 31.48 MB | 较老的 32 位安卓手机 / 电视盒 | 仅老旧设备使用 |
+| `v2rayNG_2.3.15_x86_64.apk` | 31.96 MB | 安卓模拟器 / x86 架构平板 | 模拟器调试场景使用 |
+| 文件名含 `-fdroid` 的变体 | 同上 | 遵循 F-Droid 规范构建 | 仅移除了特定非自由组件；**普通用户直接下不带 `-fdroid` 的标准包即可** |
+
+<Callout type="danger" title="安全预警：拒绝国内应用商店与搜索引擎里的同名山寨包">
+  国内应用商店从未上架官方 <code>v2rayNG</code>，网页搜索结果里的「中文破解版 / 高速下载器」极易夹带广告木马或盗取剪贴板与订阅链接。下载前请核对域名必须为 <code>github.com/2dust/v2rayNG</code>。
+  <br />
+  若国产手机（华为鸿蒙 / 小米澎湃 / OPPO / vivo）安装时弹出「<strong>纯净模式 / 未知来源风险提示</strong>」，在确认来源为官方 GitHub 后，点击「继续安装 / 了解风险仍要安装」（部分机型可在断网状态下完成验证授权）。
+</Callout>
+
+<StepBadge label="步骤 02" />
+
+## 认识新版侧边栏，导入订阅或自建节点
+
+打开 `v2rayNG` 后，点击左上角 **`≡`** 即可展开侧边栏主菜单。**注意一个常见界面差异**：在 `v2rayNG 2.3.x` 新版本中，**「分应用设置（Per-app settings）」** 与 **「路由设置（Routing Settings）」** 已直接提升为侧边栏一级菜单（早期旧版需进入「设置」里寻找）。
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 my-6">
+  <Figure
+    src="/images/net-guide/p07-01.webp"
+    alt="v2rayNG 2.3.x 侧边栏主菜单截图，展示订阅分组设置、分应用设置、路由设置、资产文件与设置"
+    caption="v2rayNG 2.3.x 侧边栏实拍（英文界面，中文版顺序完全一致）：前三项就是最常用的订阅分组、分应用代理和路由设置（来源：2dust/v2rayNG 社区反馈 #6326）。"
+    width={900}
+    height={2110}
+    eager
+  />
+  <Figure
+    src="/images/net-guide/p07-02.webp"
+    alt="v2rayNG 主界面右上角溢出菜单截图，展示服务重启、测试 TCP 延迟、测试真连接延迟与更新订阅"
+    caption="主界面右上角「⋮」常用菜单：包含「测试真连接延迟」「按测试结果排序」「更新订阅」及「服务重启」等高频操作（来源：2dust/v2rayNG 社区反馈 #6691）。"
+    width={589}
+    height={1644}
+  />
+</div>
+
+### 方式 A：导入托管订阅（推荐 · 适配第 02 篇 JMS 订阅）
+
+1. 打开左上角 **`≡ → 订阅分组设置`（`Subscription group setting`）**，点击右上角 **`+`** 号；
+2. 「备注」填写 `JMS`，「可选地址（url）」完整粘贴你的 **`Subscription URL`（`getsub.php` 开头）**，详见第 02 篇 <PostLink slug="network-01-vps-service-selection" />；
+3. 确认勾选 **「启用更新」**，点击右上角 **`✓`** 保存；
+4. 回到主界面，点击右上角 **`⋮ → 更新订阅`**；若使用「更新订阅（更多）」，会在弹窗中提供「更新订阅后自动测试」等附加开关（见下图）。
+
+<Figure
+  src="/images/net-guide/p07-03.webp"
+  alt="v2rayNG 更新订阅弹窗选项截图，含更新订阅开关与更新订阅后自动测试"
+  caption="更新订阅弹窗实拍（来源：2dust/v2rayNG 社区反馈 #6006）：建议保持「更新订阅」开启，谨慎勾选「测试后自动删除无效配置」，避免网络临时抖动误删可用节点。"
+  width={1099}
+  height={1681}
+/>
+
+### 方式 B：导入单个自建节点（适配第 03 篇 VLESS Reality）
+
+1. 打开 `3x-ui` 后台找到你创建的 `VLESS + Reality` 节点（部署流程见第 03 篇 <PostLink slug="network-02-self-hosted-vps" />）；
+2. 在 `v2rayNG` 主界面点击右上角 **`+`**：
+   - 电脑屏幕上直接扫节点二维码：选 **「扫描二维码」**；
+   - 手机本地复制了 `vless://...` 链接：选 **「从剪贴板导入」**（首次需允许剪贴板读取权限）。
+
+<Callout type="warning" title="避坑提醒：不要把订阅地址或 vless:// 链接丢进第三方订阅转换网站">
+  <code>v2rayNG</code> 原生完美解析 Just My Socks Base64 订阅与标准 <code>vless://</code>（含 Reality 公钥与 ShortId），<strong>完全不需要</strong>经过任何第三方在线订阅转换接口。把地址发给来路不明的转换站不仅可能泄露凭证，还容易因参数丢失导致导入后无法握手。
+</Callout>
+
+<StepBadge label="步骤 03" />
+
+## 配置绕过大陆分流、真连接测速并启动连接
+
+### 1. 开启「绕过大陆」分流规则
+
+点击左上角 **`≡ → 路由设置`（`Routing Settings`）**，右上角 **`⋮ → 预定义规则集`** 中选择 **`绕过大陆 (Whitelist)`**（也常见中文命名如 `绕过局域网及大陆地址`）。这样国内网站与 App 直接走本地宽带或蜂窝网络，既不绕远路也不消耗海外套餐流量。
+
+### 2. 区分「TCPing」与「真连接延迟」并连接
+
+1. 回到主界面，点击右上角 **`⋮ → 测试真连接延迟`**（**不要只看 TCP 延迟**：TCPing 只能说明端口通了，真连接才会真实发起 HTTPS 请求验证节点可用）；
+2. 等待列表右侧显示绿色毫秒数（如 `168 ms`），优先点选延迟较低且稳定的节点（如 JMS 的 `s3` / `s4`）；若出现 `-1 ms`，先检查手机系统时间是否开启「自动确定日期和时间」，再尝试切换节点重测；
+3. 点击右下角圆形 **`V` 播放按钮** 启动服务，首次弹窗点击 **「确定」** 授予系统 VPN 权限，看到状态栏出现 **钥匙 / VPN 图标** 即连接成功。
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 my-6">
+  <Figure
+    src="/images/net-guide/p07-04.webp"
+    alt="v2rayNG 路由设置界面实拍，显示域名策略 AsIs 以及直连、阻断和代理规则开关"
+    caption="路由设置界面示例（来源：2dust/v2rayNG 社区反馈 #5828）：默认保留「绕过局域网 IP / 域名」与国内直连规则即可，普通用户无需手动增删复杂规则。"
+    width={1280}
+    height={2290}
+  />
+  <Figure
+    src="/images/net-guide/p07-06.webp"
+    alt="v2rayNG 进阶设置界面截图，展示开机时自动连接、真连接延迟测试网址与并发数量"
+    caption="设置 → 进阶设置实拍（来源：2dust/v2rayNG 社区反馈 #6387）：可按需调整真连接测速网址与并发数量；若测速全部报错但实际能上网，可检查测速 URL 是否可达。"
+    width={749}
+    height={460}
+  />
+</div>
+
+<StepBadge label="步骤 04" />
+
+## 分应用代理排除（解决银行 / 支付 App 提示环境异常）
+
+很多国内银行、政务和支付类 App 会主动检测系统是否处于 VPN 连接状态，并弹出「检测到代理 / 网络环境异常」。用 `v2rayNG` 的 **分应用代理绕过模式** 可以一劳永逸解决：
+
+1. 点击侧边栏 **`≡ → 分应用设置`（`Per-app settings`）**；
+2. 开启顶部的 **「分应用代理」** 开关，并勾选 **「绕过模式」**（**千万不要误勾成未开启绕过的白名单代理模式**，否则未勾选的海外 App 全都会直连）；
+3. 在应用列表中勾选 **银行 App、个人所得税 / 政务 App、微信、支付宝、外卖与国内视频 App**，让它们完全绕开虚拟网卡直连本地网络。
+
+<Figure
+  src="/images/net-guide/p07-05.webp"
+  alt="Android 系统 v2rayNG 应用权限页面截图，列出通知、设备应用列表、附近的设备与剪贴板"
+  caption="Android 系统权限页面参考（来源：2dust/v2rayNG 社区反馈 #6240）：「设备应用列表」用于正常加载分应用代理名单，「通知」用于前台常驻保活，「剪贴板」用于一键导入节点链接。"
+  width={1280}
+  height={1130}
+/>
+
+<Callout type="info" title="分应用列表里看不到已安装的银行或微信？">
+  这是最常见的权限遗漏：前往手机「<strong>设置 → 应用管理 → v2rayNG → 权限</strong>」，将「<strong>读取应用列表 / 设备应用列表</strong>」设为允许，返回 <code>v2rayNG</code> 重新进入分应用设置即可完整加载。
+</Callout>
+
+<StepBadge label="步骤 05" tone="emerald" />
+
+## 国产安卓系统后台保活与切网断连排错
+
+### 一、主流国产 ROM 后台防杀进程设置
+
+为了防止锁屏或切换微信后系统自动杀掉 `v2rayNG`，建议一次做好这两步：
+
+| 手机系统 | 推荐操作路径 |
+| :--- | :--- |
+| **小米 MIUI / HyperOS** | 长按图标 → 应用信息 → 省电策略选 **「无限制」**；打开「自启动」；多任务卡片下拉加锁 |
+| **OPPO ColorOS / 一加 / 真我** | 应用信息 → 耗电管理 → 开启 **「允许完全后台行为」**；多任务卡片右上角点击锁定 |
+| **华为 HarmonyOS / 荣耀 MagicOS** | 应用启动管理 → 关闭「自动管理」，手动开启 **允许自启动 / 允许后台活动**；多任务下滑加锁 |
+| **vivo OriginOS / iQOO** | 应用信息 → 电池 → 后台耗电管理选 **「允许后台高耗电」**；多任务卡片加锁 |
+
+同时确认已授予 **`v2rayNG` 通知权限**（Android 13+ 若禁用通知，前台常驻服务极易被系统回收）。
+
+### 二、切网（Wi-Fi ↔ 5G）与「始终开启的 VPN」提醒
+
+- **谨慎开启系统「始终开启的 VPN」**：如果同时启用了「阻止不使用 VPN 的连接」，一旦节点临时不可用，整个手机（包括微信和电话验证码网页）都会断网；普通用户保持默认关闭即可。
+- **从家里 Wi-Fi 走到室外切 5G 后网页转圈**：点开 `v2rayNG` 顶部菜单 **`⋮ → 服务重启`**（或点一下右下角开关停掉重开），即可立刻重建连接。
+
+## 备选方案：其他开源 Android 客户端
+
+如果你需要跨平台统一的 Clash YAML 界面，或更偏好现代化的多核客户端，也可以从官方 GitHub Releases 选用以下免费开源工具：
+
+| 客户端名称 | 内核与特点 | 适合人群 | 官方获取入口 |
+| :--- | :--- | :--- | :--- |
+| **FlClash** | 基于 Mihomo（Clash Meta）内核，界面现代美观，与 Windows / macOS 体验一致 | 喜欢跨平台统一视觉、习惯 Clash 规则组的用户 | [GitHub Releases](https://github.com/chen08209/FlClash/releases) |
+| **Clash Meta for Android（CMFA）** | 经典的 Clash Meta（Mihomo）原生安卓客户端，策略组筛选直观 | 电脑端一直使用 Clash YAML 配置的老玩家 | [GitHub Releases](https://github.com/MetaCubeX/ClashMetaForAndroid/releases) |
+| **Hiddify** | 基于 sing-box 内核，多语言现代 UI，内置多种订阅协议兼容 | 追求一键极简操作、多平台同步使用的用户 | [GitHub Releases](https://github.com/hiddify/hiddify-app/releases) |
+| **sing-box for Android** | SagerNet 官方 sing-box 客户端，原生支持最新协议栈 | 喜欢自己编写精细 sing-box JSON 规则的进阶玩家 | [GitHub Releases](https://github.com/SagerNet/sing-box/releases) |
+
+<StepBadge label="排错速查" tone="indigo" />
+
+## 常见问题快速索引
+
+<FaqGrid items={frontmatter.faq} />
+
+<StepBadge label="官方链接" tone="indigo" />
+
+## 官方参考链接
+
+- **v2rayNG 官方开源发布页（2dust/v2rayNG）**：[github.com/2dust/v2rayNG/releases](https://github.com/2dust/v2rayNG/releases)
+- **FlClash 官方开源发布页（备选）**：[github.com/chen08209/FlClash/releases](https://github.com/chen08209/FlClash/releases)
+- **Clash Meta for Android 官方开源发布页（备选）**：[github.com/MetaCubeX/ClashMetaForAndroid/releases](https://github.com/MetaCubeX/ClashMetaForAndroid/releases)
+- **Hiddify 官方开源发布页（备选）**：[github.com/hiddify/hiddify-app/releases](https://github.com/hiddify/hiddify-app/releases)
+- **sing-box 官方开源发布页（备选）**：[github.com/SagerNet/sing-box/releases](https://github.com/SagerNet/sing-box/releases)

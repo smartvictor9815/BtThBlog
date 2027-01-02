@@ -42,7 +42,7 @@ const { title = '命令速查（点击右侧一键复制）', commands } = Astro
           </div>
           <button
             type="button"
-            data-copy-cmd={item.command}
+            data-copy-value={item.command}
             class="js-copy-cmd shrink-0 self-start sm:self-center inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500 hover:bg-sky-600 hover:text-white cursor-pointer"
           >
             复制命令
@@ -52,28 +52,3 @@ const { title = '命令速查（点击右侧一键复制）', commands } = Astro
     }
   </div>
 </div>
-
-<script is:inline>
-  if (!window.__btthCmdCopyBound) {
-    window.__btthCmdCopyBound = true;
-    document.addEventListener('click', async (event) => {
-      const btn = event.target.closest('.js-copy-cmd');
-      if (!btn) return;
-      const value = btn.getAttribute('data-copy-cmd');
-      if (!value) return;
-      const original = btn.textContent;
-      try {
-        await window.__btthCopyText(value);
-        btn.textContent = '已复制 ✓';
-        setTimeout(() => {
-          btn.textContent = original;
-        }, 1800);
-      } catch {
-        btn.textContent = '请手动复制';
-        setTimeout(() => {
-          btn.textContent = original;
-        }, 1800);
-      }
-    });
-  }
-</script>

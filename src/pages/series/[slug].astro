@@ -1,23 +1,66 @@
 ---
-import { getCollection } from 'astro:content';
+import { catalog, seriesDate } from '../../utils/content';
+import { encryptPayload } from '../../utils/crypto';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { withBase } from '../../utils/url';
 
 export async function getStaticPaths() {
-  const allSeries = await getCollection('series');
-  return allSeries.map((series) => ({
-    params: { slug: series.data.slug },
-    props: { series },
-  }));
+  const { allSeries, protectedSeries, postsBySeries, protectedPostsBySeries } = await catalog();
+  return [
+    ...allSeries.map((series) => ({
+      params: { slug: series.data.slug },
+      props: { series, posts: postsBySeries.get(series.data.slug) ?? [] },
+    })),
+    ...protectedSeries.map((series) => ({
+      params: { slug: series.data.slug },
+      props: { series, posts: protectedPostsBySeries.get(series.data.slug) ?? [] },
+    })),
+  ];
 }
 
-const { series } = Astro.props;
-const posts = (
-  await getCollection('posts', ({ data }) => !data.draft && data.series === series.data.slug)
-).sort((a, b) => a.data.seriesOrder - b.data.seriesOrder);
+const { series, posts } = Astro.props;
+const isProtected = Boolean(series.data.protected);
+const updatedText = seriesDate(posts, series.data.updatedAt);
+
+const displayTitle = isProtected
+  ? (series.data.publicTitle || '受保护技术专辑')
+  : series.data.title;
+const displayDescription = isProtected
+  ? (series.data.publicDescription || '本专辑采用 AES-256-GCM 本地加密，仅限受邀读者输入访问口令在浏览器端解锁阅读。')
+  : series.data.description;
+const displayCover = isProtected ? '/og-cover.png?v=2' : series.data.cover;
+
+let encryptedJson = '';
+if (isProtected) {
+  const passcode = import.meta.env.BTTH_POST_KEY || process.env.BTTH_POST_KEY;
+  if (!passcode) {
+    throw new Error(`受保护专辑 "${series.data.slug}" 需要配置环境变量 BTTH_POST_KEY 才能加密构建`);
+  }
+  encryptedJson = encryptPayload(
+    JSON.stringify({
+      title: series.data.title,
+      subtitle: series.data.subtitle,
+      description: series.data.description,
+      badge: series.data.badge,
+      status: series.data.status,
+      tags: series.data.tags,
+      updatedAt: updatedText,
+      posts: posts.map((post) => ({
+        id: post.id,
+        seriesOrder: post.data.seriesOrder,
+        title: post.data.title,
+        description: post.data.description,
+        difficulty: post.data.difficulty,
+        estimatedDuration: post.data.estimatedDuration,
+        href: withBase(`/posts/${post.id}/`),
+      })),
+    }),
+    passcode
+  );
+}
 ---
 
-<BaseLayout title={series.data.title} description={series.data.description}>
+<BaseLayout ogImage={displayCover} title={displayTitle} description={displayDescription} noindex={isProtected}>
   <section class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
     <div class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
       <nav aria-label="面包屑导航" class="mb-5 flex items-center gap-2 text-xs text-[var(--text-muted)]">
@@ -25,43 +68,74 @@ const posts = (
         <span class="opacity-50">/</span>
         <a href={withBase('/series/')} class="hover:text-[var(--accent)] transition-colors">专辑广场</a>
         <span class="opacity-50">/</span>
-        <span class="text-[var(--text-secondary)]">{series.data.title}</span>
+        <span id="breadcrumb-series-title" class="text-[var(--text-secondary)]">{displayTitle}</span>
       </nav>
 
       <div class="flex flex-wrap items-center gap-2">
         <span
+          id="series-badge"
           class="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]"
         >
-          {series.data.badge}
+          {isProtected ? '私密专辑' : series.data.badge}
         </span>
         <span
+          id="series-status"
           class="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-xs tabular-nums text-[var(--text-secondary)]"
         >
-          {series.data.status} · 共 {posts.length} 篇
+          {isProtected
+            ? '口令保护'
+            : posts.length > 0
+              ? `${series.data.status} · 共 ${posts.length} 篇`
+              : `${series.data.status} · 筹备连载中`}
         </span>
       </div>
 
-      <h1 class="mt-4 text-3xl font-extrabold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl">
-        {series.data.title}
+      <h1 id="series-title" class="mt-4 text-3xl font-extrabold tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl">
+        {displayTitle}
       </h1>
-      <p class="mt-2.5 text-lg font-medium text-[var(--text-secondary)]">{series.data.subtitle}</p>
-      <p class="mt-4 text-sm leading-relaxed text-[var(--text-muted)]">{series.data.description}</p>
+      {!isProtected ? (
+        <>
+          <p class="mt-2.5 text-lg font-medium text-[var(--text-secondary)]">{series.data.subtitle}</p>
+          <p class="mt-4 text-sm leading-relaxed text-[var(--text-muted)]">{series.data.description}</p>
+        </>
+      ) : (
+        <>
+          <p id="series-subtitle" class="mt-2.5 text-lg font-medium text-[var(--text-secondary)]">
+            {displayDescription}
+          </p>
+          <p id="series-description" hidden class="mt-4 text-sm leading-relaxed text-[var(--text-muted)]"></p>
+        </>
+      )}
 
       <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-5">
-        <div class="flex flex-wrap gap-1.5">
-          {
-            series.data.tags.map((tag) => (
-              <span class="rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-                #{tag}
-              </span>
-            ))
-          }
-        </div>
-        {
-          posts[0] && (
+        {!isProtected ? (
+          <div class="flex flex-wrap gap-1.5">
+            {
+              series.data.tags.map((tag) => (
+                <span class="rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+                  #{tag}
+                </span>
+              ))
+            }
+          </div>
+        ) : (
+          <div id="series-tags" hidden class="flex flex-wrap gap-1.5"></div>
+        )}
+        <div class="flex flex-wrap items-center gap-2.5">
+          {isProtected && (
+            <button
+              type="button"
+              id="relock-btn"
+              hidden
+              class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              锁定专辑
+            </button>
+          )}
+          {!isProtected && posts[0] && (
             <a
               href={withBase(`/posts/${posts[0].id}/`)}
-              class="inline-flex items-center gap-2 rounded-xl bg-[#0369a1] dark:bg-sky-500 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-400"
+              class="inline-flex items-center gap-2 rounded-xl bg-[#0369a1] dark:bg-sky-700 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-700"
             >
               <span>从第 1 篇开始阅读</span>
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -69,47 +143,138 @@ const posts = (
                 <path d="m12 5 7 7-7 7" />
               </svg>
             </a>
-          )
-        }
+          )}
+          {isProtected && (
+            <a
+              id="series-start-link"
+              hidden
+              href="#"
+              class="inline-flex items-center gap-2 rounded-xl bg-[#0369a1] dark:bg-sky-700 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-700"
+            >
+              <span>从第 1 篇开始阅读</span>
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          )}
+        </div>
       </div>
     </div>
   </section>
 
   <section class="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
-    <div class="flex items-baseline justify-between">
-      <h2 class="text-lg font-bold tracking-tight text-[var(--text-primary)]">专辑目录</h2>
-      <span class="text-xs tabular-nums text-[var(--text-muted)]">最近更新：{series.data.updatedAt}</span>
-    </div>
-    <ol class="mt-5 space-y-4">
-      {
-        posts.map((post) => (
-          <li>
-            <a
-              href={withBase(`/posts/${post.id}/`)}
-              class="surface-card surface-card-interactive group flex flex-col gap-3 p-6 sm:flex-row sm:items-start sm:gap-5"
-            >
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] font-mono text-sm font-bold tabular-nums text-[var(--accent)]">
-                {String(post.data.seriesOrder).padStart(2, '0')}
-              </span>
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2 text-xs tabular-nums text-[var(--text-muted)]">
-                  <span>{post.data.difficulty}</span>
-                  {post.data.estimatedDuration && <span>· 操作耗时 {post.data.estimatedDuration}</span>}
-                </div>
-                <h3 class="mt-1 text-lg font-bold tracking-[-0.015em] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
-                  {post.data.title}
-                </h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-                  {post.data.description}
-                </p>
+    {!isProtected ? (
+      <>
+        <div class="flex items-baseline justify-between">
+          <h2 class="text-lg font-bold tracking-tight text-[var(--text-primary)]">专辑目录</h2>
+          <span class="text-xs tabular-nums text-[var(--text-muted)]">最近更新：{updatedText}</span>
+        </div>
+        {posts.length > 0 ? (
+          <ol class="mt-5 space-y-4">
+            {
+              posts.map((post) => (
+                <li>
+                  <a
+                    href={withBase(`/posts/${post.id}/`)}
+                    class="surface-card surface-card-interactive group flex flex-col gap-3 p-6 sm:flex-row sm:items-start sm:gap-5"
+                  >
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] font-mono text-sm font-bold tabular-nums text-[var(--accent)]">
+                      {String(post.data.seriesOrder).padStart(2, '0')}
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2 text-xs tabular-nums text-[var(--text-muted)]">
+                        <span>{post.data.difficulty}</span>
+                        {post.data.estimatedDuration && <span>· 操作耗时 {post.data.estimatedDuration}</span>}
+                      </div>
+                      <h3 class="mt-1 text-lg font-bold tracking-[-0.015em] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+                        {post.data.title}
+                      </h3>
+                      <p class="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        {post.data.description}
+                      </p>
+                    </div>
+                    <span class="self-end text-xs font-semibold text-[var(--accent)] sm:self-center">
+                      阅读 →
+                    </span>
+                  </a>
+                </li>
+              ))
+            }
+          </ol>
+        ) : (
+          <div class="surface-card mt-5 p-7 text-sm leading-relaxed text-[var(--text-secondary)]">
+            <p class="font-semibold text-[var(--text-primary)]">公开实战指南正在整理更新中</p>
+            <p class="mt-1.5 text-xs text-[var(--text-muted)]">
+              本专辑内容持续更新中，敬请期待。
+            </p>
+          </div>
+        )}
+      </>
+    ) : (
+      <>
+        <div id="unlock-gate" class="surface-card px-6 py-9 sm:px-10 sm:py-12">
+          <div class="mx-auto max-w-md">
+            <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </div>
+            <h2 class="mt-5 text-xl font-bold tracking-tight text-[var(--text-primary)]">
+              受保护的私密专辑
+            </h2>
+            <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+              本专辑目录与全部正文已在构建阶段使用 <strong>AES-256-GCM</strong> 加密。输入一次访问口令即可解锁整本目录，并在当前标签页内无缝连读全部章节。
+            </p>
+            <form id="unlock-form" class="mt-6 space-y-4">
+              <div>
+                <label for="unlock-passcode" class="block text-xs font-semibold text-[var(--text-muted)]">
+                  访问口令
+                </label>
+                <input
+                  id="unlock-passcode"
+                  type="password"
+                  autocomplete="off"
+                  placeholder="请输入访问口令…"
+                  class="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-page)] px-4 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+                />
               </div>
-              <span class="self-end text-xs font-semibold text-[var(--accent)] sm:self-center">
-                阅读 →
-              </span>
-            </a>
-          </li>
-        ))
-      }
-    </ol>
+              <label class="flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer select-none">
+                <input
+                  id="unlock-remember"
+                  type="checkbox"
+                  checked
+                  class="h-4 w-4 rounded border-[var(--border-strong)] accent-[#0369a1]"
+                />
+                <span>在当前标签页会话中记住解锁状态（切换本专辑文章无需重复输入）</span>
+              </label>
+              <p id="unlock-error" hidden role="alert" class="text-xs font-medium text-rose-600 dark:text-rose-400"></p>
+              <button
+                id="unlock-submit"
+                type="submit"
+                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0369a1] dark:bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#075985] dark:hover:bg-sky-600 cursor-pointer disabled:opacity-60"
+              >
+                <span>解锁整本专辑</span>
+              </button>
+            </form>
+          </div>
+        </div>
+        <div id="protected-series-content" hidden>
+          <div class="flex items-baseline justify-between">
+            <h2 class="text-lg font-bold tracking-tight text-[var(--text-primary)]">专辑目录</h2>
+            <span id="series-updated-at" class="text-xs tabular-nums text-[var(--text-muted)]"></span>
+          </div>
+          <ol id="series-post-list" class="mt-5 space-y-4"></ol>
+        </div>
+        <div id="encrypted-series" hidden data-series={series.data.slug} data-payload={encryptedJson}></div>
+      </>
+    )}
   </section>
+
+  <script>
+    if (document.getElementById('encrypted-series')) {
+      import('../../scripts/unlock-series');
+    }
+  </script>
 </BaseLayout>
